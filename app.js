@@ -296,7 +296,16 @@
     const ring = (p, cls) => `<ellipse class="${cls}" cx="${p[0]}" cy="${p[1]}" rx="38" ry="13"/>`;
     let h = '';
     if (mode === 'all') {
-      if (M.good) h += `<polygon class="mtri" points="${[c, ...ms.map((q) => q.f)].map((p) => p.join(',')).join(' ')}"/>`;
+      // spotlight: dim the frame, keep the carrier and his two teammates in the light
+      const pts = [c, ...ms.map((q) => q.f), M.car.h, ...ms.map((q) => q.h)];
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const rx = Math.max(260, (Math.max(...xs) - Math.min(...xs)) / 2 + 200), ry = Math.max(190, (Math.max(...ys) - Math.min(...ys)) / 2 + 150);
+      h += `<defs><radialGradient id="spg" cx="${cx / 19.2}%" cy="${cy / 10.8}%" r="50%" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></radialGradient>
+        <filter id="spb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter>
+        <mask id="spm"><rect width="1920" height="1080" fill="#fff"/><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" filter="url(#spb)"/></mask></defs>
+        <rect class="spot" width="1920" height="1080" mask="url(#spm)"/>`;
+      if (M.good) h += `<polygon class="mtri" pathLength="100" points="${[c, ...ms.map((q) => q.f)].map((p) => p.join(',')).join(' ')}"/>`;
       ms.forEach((q, i) => {
         const L = Math.round(Math.hypot(q.f[0] - c[0], q.f[1] - c[1]));
         h += `<line class="lane ${q.open ? 'ok' : 'no'}" x1="${c[0]}" y1="${c[1]}" x2="${q.f[0]}" y2="${q.f[1]}" style="stroke-dasharray:${L};stroke-dashoffset:${L};animation-delay:${180 + i * 260}ms"/>`;
@@ -306,9 +315,31 @@
     }
     h += ring(c, 'cring') + ring(c, 'cring2');
     gl.innerHTML = h;
+    if (mode === 'all') ms.forEach((q, i) => runBall(c, q.f, q.open, 1300 + i * 700));
     const pin = (L, p, cls) => `<div class="pin ${cls}${L.n === '?' ? ' unk' : ''}" style="${pct(p[0], p[1] - 10)}"><b>${L.n}${L.nm ? `<small>${L.nm}</small>` : ''}</b></div>`;
     pins.innerHTML = pin(M.car, M.car.h, 'carrier') + (mode === 'all' ? ms.map((q) => pin(q, q.h, '')).join('') : '');
     [...pins.children].forEach((p, i) => setTimeout(() => p.classList.add('show'), 120 + i * 170));
+  }
+  // a glowing ball runs the pass: open lane = it arrives (ripple); blocked = it stops at the opponent and comes back
+  function runBall(a, b, open, delay) {
+    const svg = gl, NS = 'http://www.w3.org/2000/svg', my = svg.innerHTML;
+    setTimeout(() => {
+      if (svg.innerHTML.length < 10 || !svg.contains(svg.querySelector('.lane'))) return;
+      const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'ballrun');
+      g.innerHTML = `<circle r="22" class="bglow"/><circle r="9" class="bcore"/>`; svg.appendChild(g);
+      const t0 = performance.now(), D = open ? 650 : 900;
+      const step = (now) => {
+        if (!g.isConnected) return;
+        let k = Math.min(1, (now - t0) / D), u;
+        if (open) u = 1 - Math.pow(1 - k, 3); else u = k < 0.55 ? 0.5 * (1 - Math.pow(1 - k / 0.55, 2)) : 0.5 - 0.5 * ((k - 0.55) / 0.45) ** 2;
+        const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u;
+        g.setAttribute('transform', `translate(${x} ${y})`);
+        if (k < 1) requestAnimationFrame(step);
+        else if (open) { const r = document.createElementNS(NS, 'circle'); r.setAttribute('class', 'ripple'); r.setAttribute('cx', b[0]); r.setAttribute('cy', b[1]); r.setAttribute('r', 14); svg.appendChild(r); g.remove(); }
+        else g.classList.add('fade');
+      };
+      requestAnimationFrame(step);
+    }, delay);
   }
   function nextMoment() { const L = libList(); const i = L.indexOf(curM); openMoment(L[(i + 1) % L.length]); }
 
