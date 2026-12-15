@@ -16,7 +16,9 @@
   let AC; const tone = (f, d = .25, type = 'triangle', g = .12, t0 = 0) => { try { AC = AC || new AudioContext(); const o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.value = f;
     v.gain.setValueAtTime(0, AC.currentTime + t0); v.gain.linearRampToValueAtTime(g, AC.currentTime + t0 + .02); v.gain.exponentialRampToValueAtTime(.001, AC.currentTime + t0 + d);
     o.connect(v).connect(AC.destination); o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + d + .05); } catch (e) {} };
-  const SND = { scan: () => [220, 330, 440, 660].forEach((f, i) => tone(f, .18, 'sawtooth', .03, i * .09)), lock: () => [784, 1175].forEach((f, i) => tone(f, .35, 'triangle', .1, i * .07)), tick: () => tone(1400, .06, 'square', .04), reveal: () => [523, 659, 784].forEach((f, i) => tone(f, .4, 'triangle', .12, i * .08)), join: () => tone(880, .15, 'sine', .08), go: () => [392, 523].forEach((f, i) => tone(f, .3, 'triangle', .1, i * .1)) };
+  const SND = { whoosh: () => { try { AC = AC || new AudioContext(); const n = AC.createBuffer(1, AC.sampleRate * .5, AC.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
+      const b = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); b.buffer = n; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(400, AC.currentTime); f.frequency.exponentialRampToValueAtTime(3000, AC.currentTime + .45); g.gain.value = .25; b.connect(f); f.connect(g); g.connect(AC.destination); b.start(); } catch (e) {} },
+    scan: () => [220, 330, 440, 660].forEach((f, i) => tone(f, .18, 'sawtooth', .03, i * .09)), lock: () => [784, 1175].forEach((f, i) => tone(f, .35, 'triangle', .1, i * .07)), tick: () => tone(1400, .06, 'square', .04), reveal: () => [523, 659, 784].forEach((f, i) => tone(f, .4, 'triangle', .12, i * .08)), join: () => tone(880, .15, 'sine', .08), go: () => [392, 523].forEach((f, i) => tone(f, .3, 'triangle', .1, i * .1)) };
 
   // ---------- live link ----------
   const net = new NET.Host(onMsg, (code, err) => {
@@ -87,7 +89,7 @@
     if (k === 'pick') return a ? (a.ok ? 'מצאת אותו!' : 'זה לא הוא – תסתכל על המסך') : 'תסתכל על המסך';
     if (k === 'film' && st.q.mode === 'pick') return a ? (a.ok ? 'מצאת אותו!' : 'תסתכל על המסך – הסימונים מראים') : 'תסתכל על המסך';
     if (k === 'film') return MOMENTS[st.q.m].why;
-    return 'התשובה: ' + st.q.opts[st.right];
+    return 'התשובה: ' + (st.rights.length > 1 ? st.rights.map((i) => st.q.opts[i]).join(' / ') : st.q.opts[st.right]);
   }
   // the card file is locked; the phone that opened it sends only the key (small message), the projector opens it here
   async function openCard(n, key) {
@@ -102,13 +104,28 @@
   const ranked = () => [...st.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
   // ---------- slides ----------
+  // broadcast sweep between sections (not between one question and the next)
+  const SECTION = (t) => (t === 'q' ? 'q' : t);
+  function sting(swap) {
+    let s = $('#sting');
+    if (!s) { s = document.createElement('div'); s.id = 'sting'; s.className = 'sting'; s.innerHTML = '<i></i><i></i><i><img src="media/LOGO.png" alt=""></i>'; $('#app').appendChild(s); }
+    s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); SND.whoosh(); setTimeout(swap, 380);
+  }
+  const TILT = { idea: 1, move: 1, pro: 1, shape: 1, mission: 1 };
   function go(i, step = 0) {
+    const was = L[st.i], to = L[Math.max(0, Math.min(L.length - 1, i))];
+    if (st.booted && was !== to && SECTION(was.t) !== SECTION(to.t) && !st.stinging) { st.stinging = true; return sting(() => { st.stinging = false; goNow(i, step); }); }
+    goNow(i, step);
+  }
+  function goNow(i, step = 0) {
+    st.booted = true;
     st.i = Math.max(0, Math.min(L.length - 1, i)); st.step = step; clearInterval(st.timer);
     const s = L[st.i];
     st.phase = s.t === 'lobby' ? 'lobby' : s.t === 'q' ? 'ask' : 'show';
     document.body.dataset.slide = s.t;
     $('#prog').innerHTML = L.map((x, k) => `<i class="${k < st.i ? 'd' : k === st.i ? 'on' : ''}${x.t === 'q' ? ' q' : ''}"></i>`).join('');
     render(); sync();
+    if (TILT[s.t]) requestAnimationFrame(() => requestAnimationFrame(() => view.querySelectorAll('.board').forEach((b) => b.classList.add('tilt'))));
   }
   function next() {
     const s = L[st.i];
@@ -116,6 +133,7 @@
     if (s.t === 'q' && st.phase === 'ask') return reveal();
     if (s.t === 'q' && st.phase === 'film') { const v = $('#film video'); if (v) { v.pause(); v.onended && v.onended(); } return; }
     if (s.t === 'q' && st.phase === 'rev' && st.players.size) { st.phase = 'rank'; renderRank(); sync(); return; }
+    if (s.fromMap && (st.phase === 'rev' || st.phase === 'rank')) { const b = s.back; L.splice(st.i, 1); return go(b); }
     if (st.i === 0) SND.go();
     go(st.i + 1);
   }
@@ -123,7 +141,7 @@
 
   function render() {
     const s = L[st.i]; view.className = 'view v-' + s.t; view.innerHTML = '';
-    ({ lab: renderLab, act: renderAct, lobby: renderLobby, title: renderTitle, idea: renderIdea, q: renderQ, rules: renderRules, move: renderMove, shape: renderShape, podium: renderPodium, mission: renderMission })[s.t](s);
+    ({ lab: renderLab, act: renderAct, lobby: renderLobby, title: renderTitle, idea: renderIdea, q: renderQ, rules: renderRules, move: renderMove, pro: renderPro, shape: renderShape, podium: renderPodium, mission: renderMission, end: renderEnd, map: renderMap })[s.t](s);
   }
 
   // lobby = the home screen: how to join + the squad, each player appears as his character
@@ -218,8 +236,8 @@
 
   // a live question
   function renderQ(s) {
-    st.qNo = L.slice(0, st.i + 1).filter((x) => x.t === 'q').length; st.q = s; st.right = answer(s);
-    view.innerHTML = `<div class="qtop"><div class="qn">שאלה ${st.qNo}<small>/${QN}</small></div><h2 class="qh">${s.h}</h2>
+    st.qNo = s.fromMap ? s.uid : L.slice(0, st.i + 1).filter((x) => x.t === 'q' && !x.fromMap).length; st.q = s; st.rights = LESSON.answers(s); st.right = st.rights.length ? st.rights[0] : answer(s);
+    view.innerHTML = `<div class="qtop"><div class="qn">${s.fromMap ? 'מהמפה' : `שאלה ${st.qNo}<small>/${QN}</small>`}</div><h2 class="qh">${s.h}</h2>
         <div class="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="tb"/><circle cx="60" cy="60" r="52" class="tf" id="tf"/></svg><b id="tt">20</b></div></div>
       <div class="qbody"><div class="board">${s.kind === 'film' ? `<div class="film" id="film"><div class="fzoom"><video muted playsinline preload="auto"></video><img class="fz" alt=""><svg class="fmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div><div class="fbadge"></div><div class="fcap"></div></div>` : '<div class="pwrap" id="pw"></div>'}</div>
         ${s.kind === 'drag' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="22" cy="60" r="6"/><circle cx="38" cy="44" r="6"/><path d="M22 60 L36 46" class="drg"/></svg>
@@ -277,20 +295,23 @@
     st.players.forEach((p) => {
       const a = p.ans[st.qNo]; if (!a) { p.streak = 0; return; }
       if (s.kind === 'pick') { let k = null, bd = 3.5; const all = [...sc.mates.map((m) => ['m' + m.n, m.p]), ...sc.opp.map((o, i) => ['o' + i, o])];
-        all.forEach(([key, q]) => { const d = Math.hypot(q[0] - a.p[0], q[1] - a.p[1]); if (d < bd) { bd = d; k = key; } }); a.ok = k === sc.pick; }
+        all.forEach(([key, q]) => { const d = Math.hypot(q[0] - a.p[0], q[1] - a.p[1]); if (d < bd) { bd = d; k = key; } });
+        // every teammate who is really hidden counts, not only the one the scene names
+        const jj = TRI.judge(sc), hid = sc.mates.filter((m, i) => jj.opts[i].why === 'shadow').map((m) => 'm' + m.n);
+        a.ok = k === sc.pick || hid.includes(k); }
       else if (s.kind === 'film' && s.mode === 'pick') a.ok = filmTapOk(s, MOMENTS[s.m], a.p);
       else if (s.kind === 'tap') { a.ok = FIX.tapOk(sc, sc.mover, a.p);
         if (!a.ok) { const j = TRI.judge({ car: sc.car, opp: sc.opp, mates: [...sc.mates, { n: sc.mover, p: a.p }] }); a.why = TRI.WHY[j.why] || 'אין משולש'; } }
       else if (s.kind === 'drag') { const moved = { car: sc.car, opp: sc.opp, mates: sc.mates.map((m) => { const x = a.mates.find((y) => String(y.n) === String(m.n)); return x ? { n: m.n, p: x.p } : m; }) };
         const j = TRI.judge(moved); a.ok = j.tri; a.scene = moved; if (!a.ok) a.why = TRI.WHY[j.why] || 'אין משולש'; }
-      else { cnt[a.o] = (cnt[a.o] || 0) + 1; a.ok = a.o === st.right; }
+      else { cnt[a.o] = (cnt[a.o] || 0) + 1; a.ok = st.rights.length ? st.rights.includes(a.o) : a.o === st.right; }
       if (a.ok) { p.streak++; a.pts = Math.round(500 + 500 * a.left / st.qtime) + Math.min(p.streak - 1, 3) * 100; p.score += a.pts; } else { p.streak = 0; a.pts = 0; }
     });
     if (s.kind === 'tap') return revealTap(s, sc);
     if (s.kind === 'drag') return revealDrag(s, sc);
     if (s.kind === 'pick') { $('.timer').classList.add('done'); return revealPick(s, sc); }
     const tot = Math.max(1, cnt.reduce((a, b) => a + b, 0));
-    view.querySelectorAll('.opt').forEach((o, k) => { o.classList.add(k === st.right ? 'right' : 'wrong'); o.querySelector('.cnt').textContent = cnt[k]; o.querySelector('em').style.width = (100 * cnt[k] / tot) + '%'; });
+    view.querySelectorAll('.opt').forEach((o, k) => { o.classList.add((st.rights.length ? st.rights.includes(k) : k === st.right) ? 'right' : 'wrong'); o.querySelector('.cnt').textContent = cnt[k]; o.querySelector('em').style.width = (100 * cnt[k] / tot) + '%'; });
     $('.timer').classList.add('done');
     if (s.kind === 'film') return revealFilm(s);
     st.pitch.show(SCENES[s.sc], 'answer', { pad: 5 });
@@ -365,7 +386,7 @@
     const f = (v) => v.toFixed(1), d2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
     const ring = (p, cls, r, delay, label) => `<g class="tring ${cls}" transform="translate(${f(p[0])},${f(p[1])})" style="--dl:${delay}ms">
         <ellipse class="tr-glow" rx="${r * 1.25}" ry="${r * .42}"/><ellipse class="tr-base" rx="${r}" ry="${r * .34}"/>
-        <ellipse class="tr-spin" rx="${r * 1.18}" ry="${r * .4}"/>${label ? `<g class="tchip" transform="translate(0,${-r * .34 - 92})"><line y1="40" y2="${r * .34 + 92 - 8}"/><rect x="-${label.length * 11 + 26}" y="-6" width="${label.length * 22 + 52}" height="50" rx="25"/><text y="29">${label}</text></g>` : ''}</g>`;
+        <ellipse class="tr-spin" rx="${r * 1.18}" ry="${r * .4}"/>${label ? `<g class="tchip" transform="translate(0,${cls === 'ghost' ? r * .34 + 18 : -r * .34 - 92})">${cls === 'ghost' ? '' : `<line y1="40" y2="${r * .34 + 92 - 8}"/>`}<rect x="-${label.length * 11 + 26}" y="-6" width="${label.length * 22 + 52}" height="50" rx="25"/><text y="29">${label}</text></g>` : ''}</g>`;
     let defs = `<defs>
       <filter id="tglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
       <radialGradient id="tspot"><stop offset=".55" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient>
@@ -407,6 +428,9 @@
     const M = MOMENTS[q.m], f = $('#film'), svg = f.querySelector('.fmk'), me = st.i;
     if (q.mode === 'pick') return revealFilmPick(q, M, f, svg);
     svg.innerHTML = marks(M); f.classList.add('marked');
+    const RN = { line: [1, 'לא בקו ישר'], flat: [2, 'אחד גבוה, אחד נמוך'], shadow: [3, 'צא מהצל'], close: [4, '8–10 צעדים'], far: [4, '8–10 צעדים'] }[M.rule];
+    f.querySelector('.rulechip')?.remove();
+    if (M.rule) f.insertAdjacentHTML('beforeend', M.tri ? '<div class="rulechip ok"><b>✓</b>כל 4 הכללים</div>' : RN ? `<div class="rulechip"><b>${RN[0]}</b>${RN[1]}</div>` : '');
     const ex = $('#ex'); ex.classList.add('on', M.tri ? 'g' : 'r');
     $('#ex b').textContent = M.tri ? 'יש משולש' : 'אין משולש'; $('#ex span').textContent = M.why + (M.fix ? ' ' + M.fix : '');
     sync();
@@ -418,7 +442,9 @@
     v.play().catch(() => {});
   }
   // taps on our real frame: right = close to a teammate of the asked kind
-  const isWant = (q, m) => (q.want === 'hide' ? m.role === 'shadow' || m.role === 'line' : m.role === 'open');
+  // fix = the teammate who should move (the one the coach's fix arrow starts from)
+  const fixMate = (M) => (M.fix_to ? M.mates.find((m) => m.role !== 'open') || null : null);
+  const isWant = (q, m) => (q.want === 'hide' ? m.role === 'shadow' || m.role === 'line' : q.want === 'fix' ? m === fixMate(MOMENTS[q.m]) : m.role === 'open');
   function filmTapOk(q, M, p) {
     let best = null, bd = 1e9;
     M.mates.forEach((m) => { const d = Math.hypot((m.x - p[0]) * 16 / 9, m.y - p[1]); if (d < bd) { bd = d; best = m; } });
@@ -434,8 +460,8 @@
     setTimeout(() => { if (st.i !== me || st.phase !== 'rev') return; svg.innerHTML = marks(M) + `<g class="fdots dim">${dots}</g>`; SND.reveal();
       const ex = $('#ex'); ex.classList.add('on', 'g');
       const w = M.mates.filter((m) => isWant(q, m)), n = w.map((m) => m.num).filter(Boolean);
-      $('#ex b').textContent = q.want === 'hide' ? `הנה הוא${n.length ? ' – ' + n.join(', ') : ''}: מאחורי היריב` : `ירוק = פתוח${n.length ? ' (' + n.join(', ') + ')' : ''}`;
-      $('#ex > span').textContent = M.why; }, 1500 + pts.length * 60);
+      $('#ex b').textContent = q.want === 'hide' ? `הנה הוא${n.length ? ' – ' + n.join(', ') : ''}: מאחורי היריב` : q.want === 'fix' ? `${n.length ? n[0] : 'הוא'} צריך לזוז – לאן שהחץ מראה` : `ירוק = פתוח${n.length ? ' (' + n.join(', ') + ')' : ''}`;
+      $('#ex > span').textContent = q.want === 'fix' ? (M.fix || M.why) : M.why; }, 1500 + pts.length * 60);
     sync();
   }
   // tap the player on the drawn pitch
@@ -549,6 +575,69 @@
     };
     run();
   }
+  // "like the big teams": the same triangle, played slow (4 touches) and fast (1–2 touches). An illustration, not real footage.
+  const PRO = {
+    fast: [
+      { pos: { 4: [12, 20], 6: [20, 13], 8: [17, 28], 11: [31, 8], 9: [39, 25] }, opp: [[17, 20], [27, 16], [33, 27]], b: 4, s: [6, 8] },
+      { pos: { 4: [15, 23], 6: [20, 13], 8: [26, 22], 11: [29, 7], 9: [39, 23] }, opp: [[18, 17], [27, 17], [35, 26]], b: 6, s: [11, 8] },
+      { pos: { 4: [17, 25], 6: [22, 12], 8: [26, 22], 11: [33, 12], 9: [37, 29] }, opp: [[22, 16], [31, 21], [37, 24]], b: 8, s: [11, 9] },
+      { pos: { 4: [20, 26], 6: [26, 10], 8: [29, 21], 11: [33, 12], 9: [43, 21] }, opp: [[29, 15], [31, 19], [39, 23]], b: 11, s: [9, 6] },
+    ],
+    slowOpp: [[[17, 20], [27, 16], [33, 27]], [[15, 20], [22, 16], [28, 25]], [[14, 20.5], [18, 16.5], [18, 25]], [[13.4, 20.4], [16, 16.6], [14.6, 24]]],
+  };
+  function renderPro(s) {
+    view.innerHTML = `<div class="prowrap"><div class="head"><h2>${s.h}</h2><p class="lead">${s.s}</p>
+        <div class="probtns"><button class="ghostbtn" id="pslow">▶ לאט: 4 נגיעות</button><button class="ghostbtn hot" id="pfast">▶ מהר: 1–2 נגיעות</button></div>
+        <div class="prostats"><div><b id="ptouch">0</b><span>נגיעות</span></div><div><b id="ppass">0</b><span>מסירות</span></div><div><b id="psec">0.0</b><span>שניות</span></div></div>
+        <p class="pronote">המחשה של סגנון המשחק – לא צילום אמיתי</p></div>
+      <div class="board"><div class="pwrap" id="pw"></div><div class="tagx on" id="ptag"></div></div></div>`;
+    const P = st.pitch = new Pitch($('#pw'), { full: false }), NS = 'http://www.w3.org/2000/svg', me = st.i;
+    let run = 0, t0 = 0, clock;
+    const mk = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); parent.appendChild(e); return e; };
+    const ball = mk('circle', { class: 'proball', r: .55 }, P.svg);
+    const put = (p) => { ball.setAttribute('cx', p[0] + .9); ball.setAttribute('cy', p[1] + .8); };
+    const tag = (t, cls = '') => { const e = $('#ptag'); if (e) { e.textContent = t; e.className = 'tagx on ' + cls; } };
+    const stat = (k, v) => { const e = $('#' + k); if (e) e.textContent = v; };
+    // draw: players, the ball carrier's two lanes and the triangle (judged by the same rules as everything else)
+    function draw(pos, opp, b, sup, judge = true) {
+      P.show({ car: [-60, -60], mates: [], opp, extra: Object.entries(pos).map(([n, p]) => ({ n, p })) }, 'plain', { frameScene: { car: [9, 5], mates: [{ p: [61, 35] }], opp: [] }, pad: 0 });
+      const sc = { car: pos[b], mates: sup.map((n) => ({ n, p: pos[n] })), opp }, j = TRI.judge(sc);
+      if (!judge) return j;
+      if (j.tri) mk('polygon', { class: 'tri', points: [pos[b], pos[sup[0]], pos[sup[1]]].map((p) => p.join(',')).join(' ') }, P.under);
+      sc.mates.forEach((m, i) => { const d = Math.hypot(m.p[0] - pos[b][0], m.p[1] - pos[b][1]);
+        mk('line', { class: 'lane ' + (j.opts[i].ok ? 'ok' : 'no'), x1: pos[b][0], y1: pos[b][1], x2: m.p[0], y2: m.p[1], style: `--L:${d.toFixed(2)}` }, P.mid); });
+      return j;
+    }
+    const alive = (r) => st.i === me && run === r;
+    const tickClock = () => { clearInterval(clock); t0 = performance.now(); clock = setInterval(() => { if (st.i !== me) return clearInterval(clock); stat('psec', ((performance.now() - t0) / 1000).toFixed(1)); }, 100); };
+    async function fast() {
+      const r = ++run; let touches = 0, passes = 0; stat('ptouch', 0); stat('ppass', 0); tickClock(); tag('1–2 נגיעות: מקבל – מוסר – זז', 'g');
+      for (let k = 0; k < PRO.fast.length; k++) {
+        const f = PRO.fast[k]; draw(f.pos, f.opp, f.b, f.s); put(f.pos[f.b]);
+        stat('ptouch', touches += k ? 2 : 1); await wait(k ? 1100 : 1500); if (!alive(r)) return;
+        const nx = PRO.fast[k + 1], to = nx ? f.pos[nx.b] : [60, 20];
+        ball.style.opacity = 0; await P.pass(f.pos[f.b], to, nx ? 520 : 650); ball.style.opacity = 1; if (!alive(r)) return;
+        stat('ppass', ++passes); if (nx) put(to);
+      }
+      clearInterval(clock); put([59.3, 19.2]); tag('⚽ עברנו את כל הלחץ – משולש אחרי משולש', 'g'); SND.reveal();
+    }
+    async function slow() {
+      const r = ++run, f = PRO.fast[0]; stat('ptouch', 0); stat('ppass', 0); tickClock(); tag('יש משולש… אבל הוא מחזיק את הכדור');
+      for (let k = 0; k < PRO.slowOpp.length; k++) {
+        const p4 = [12 + k * .5, 20 + (k % 2 ? .6 : 0)], pos = { ...f.pos, 4: p4 };
+        const j = draw(pos, PRO.slowOpp[k], 4, [6, 8]); put(p4); stat('ptouch', k + 1); SND.tick();
+        if (k === 2) tag(j.open ? 'עוד נגיעה… המסירות נסגרות' : 'שתי המסירות נסגרו', 'r');
+        await wait(1100); if (!alive(r)) return;
+      }
+      clearInterval(clock); await P.pass([13.5, 20.6], [13.4, 20.4], 300); put([13.6, 19.8]); ball.classList.add('lost');
+      tag('איבדנו את הכדור – הוא חיכה יותר מדי', 'r');
+    }
+    $('#pfast').onclick = () => { ball.classList.remove('lost'); fast(); };
+    $('#pslow').onclick = () => { ball.classList.remove('lost'); slow(); };
+    // first time on the slide: slow, then fast
+    (async () => { draw(PRO.fast[0].pos, PRO.fast[0].opp, 4, [6, 8]); put(PRO.fast[0].pos[4]); await wait(1200); if (st.i !== me) return;
+      await slow(); await wait(1800); if (st.i !== me || run !== 1) return; ball.classList.remove('lost'); fast(); })();
+  }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // our 3-2-3
@@ -576,6 +665,71 @@
     setTimeout(() => SND.reveal(), 1700);
   }
 
+  // the triangle map: every real moment where it happened on the pitch; tap a dot to play it as a question
+  const ZONES = { buildup: 'בילדאפ מהשוער', defense: 'הגנה', middle: 'מרכז', wing: 'אגף', attack: 'התקפה' };
+  function renderMap(s) {
+    const all = Object.entries(MOMENTS).filter(([, M]) => M.pos), games = [...new Set(all.map(([, M]) => M.game))];
+    const main = games.includes('חולון') ? 'חולון' : games[0];
+    st.mapGame = st.mapGame || main;
+    view.innerHTML = `<div class="mapw"><div class="head"><h2>${s.h}</h2><p class="lead">${s.s}</p>
+        <div class="mchips">${[...games, 'הכל'].map((g) => `<button class="ghostbtn${g === st.mapGame ? ' on' : ''}" data-g="${g}">${g}</button>`).join('')}</div>
+        <div class="mscore" id="msc"></div><div class="mzones" id="mz"></div><p class="pronote">נוגעים בנקודה כדי לראות את הרגע</p></div>
+      <div class="board"><div class="pwrap" id="pw"></div><div class="mdir">→ אנחנו תוקפים</div></div></div>`;
+    const P = new Pitch($('#pw'), { full: true }); P.show({ car: [-60, -60], mates: [], opp: [] }, 'plain'); P.frame(null);
+    const NS = 'http://www.w3.org/2000/svg', layer = document.createElementNS(NS, 'g'); layer.setAttribute('class', 'mdots'); P.svg.appendChild(layer);
+    const draw = () => {
+      const ms = all.filter(([, M]) => st.mapGame === 'הכל' || M.game === st.mapGame);
+      layer.innerHTML = '';
+      ms.forEach(([id, M], k) => {
+        // pos.x: 0 = our goal line → 1 = theirs (we attack to the right on this pitch); pos.y: left → right touchline
+        const x = 2 + M.pos.x * 56, y = 2 + M.pos.y * 36, cls = M.slow ? 'slow' : M.tri ? 'ok' : 'no';
+        const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'md ' + cls); g.style.transform = `translate(${x}px,${y}px)`; g.style.setProperty('--dl', k * 70 + 'ms');
+        g.innerHTML = `<circle r="3.2" class="halo"/><circle r="2"/><text y=".75">${M.slow ? '!' : M.tri ? '✓' : '✕'}</text>`;
+        g.onclick = () => playMoment(id); layer.appendChild(g);
+      });
+      const made = ms.filter(([, M]) => M.tri).length;
+      $('#msc').innerHTML = `<b>${made}</b><span>מתוך ${ms.length} רגעים יצרנו משולש</span>`;
+      $('#mz').innerHTML = Object.entries(ZONES).map(([z, name]) => { const zs = ms.filter(([, M]) => M.zone === z); if (!zs.length) return '';
+        const ok = zs.filter(([, M]) => M.tri && !M.slow).length, sl = zs.filter(([, M]) => M.slow).length;
+        return `<div><span>${name}</span><i><em class="ok" style="width:${100 * ok / zs.length}%"></em><em class="slow" style="width:${100 * sl / zs.length}%"></em></i><b>${ok + sl}/${zs.length}</b></div>`; }).join('');
+    };
+    view.querySelectorAll('.mchips button').forEach((b) => (b.onclick = () => { st.mapGame = b.dataset.g; view.querySelectorAll('.mchips button').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+    draw();
+  }
+  // play one moment from the map as a question, then come back to the map
+  function playMoment(id) {
+    // map questions get their own numbers (1000+), so the lesson's question numbers and the kids' answers never clash
+    const q = LESSON.oneQ(id); q.fromMap = true; q.uid = 1000 + (st.mapN = (st.mapN || 0) + 1); q.back = st.i;
+    L.splice(st.i + 1, 0, q); go(st.i + 1);
+  }
+  // the end: a "full time" card, so everyone knows the lesson is over
+  function renderEnd() {
+    const ps = [...st.players.values()], qs = L.filter((x) => x.t === 'q').length;
+    let right = 0, tri = 0; ps.forEach((p) => Object.values(p.ans).forEach((a) => { if (a && a.ok) right++; if (a && a.ok && a.scene) tri++; }));
+    const t = teams(), r = ranked().slice(0, 3);
+    view.innerHTML = `<div class="endw">
+      <div class="endtop"><img src="media/LOGO.png" alt=""><div><small>הפועל באר שבע · ילדים ג׳ לבן</small><b>סיום השיעור</b></div><span class="ft">FULL TIME</span></div>
+      <h1 class="endh">המשולשים שלנו</h1>
+      <div class="endstats">
+        <div style="--d:500ms"><b>${qs}</b><span>שאלות</span></div>
+        <div style="--d:650ms"><b>${ps.length ? right : '–'}</b><span>תשובות נכונות</span></div>
+        <div style="--d:800ms"><b>${ps.length || '–'}</b><span>שחקנים</span></div>
+        ${t.nr && t.nw ? `<div style="--d:950ms" class="${t.r >= t.w ? 'r' : 'w'}"><b>${t.r === t.w ? 'תיקו' : t.r > t.w ? 'האדומים' : 'הלבנים'}</b><span>הקבוצה המנצחת</span></div>` : ''}
+      </div>
+      ${r.length ? `<div class="endtop3">${r.map((p, k) => `<div style="--d:${1100 + k * 150}ms">${p.card ? `<img src="${p.card.img}" alt="">` : `<i>${p.num || ''}</i>`}<b></b><span>${k + 1}</span></div>`).join('')}</div>` : ''}
+      <p class="endmsg">נתראה באימון: <em>1–2 נגיעות, מסירה, וזזים לבנות משולש חדש</em></p>
+      <canvas class="confetti" id="conf"></canvas></div>`;
+    view.querySelectorAll('.endtop3 b').forEach((b, k) => { b.textContent = r[k].name; });
+    SND.reveal(); confetti($('#conf'));
+  }
+  function confetti(cv) {
+    const W = cv.width = 1920, H = cv.height = 1080, c = cv.getContext('2d'), me = st.i, t0 = performance.now();
+    const P = Array.from({ length: 140 }, () => ({ x: Math.random() * W, y: -Math.random() * H * .6, v: 3 + Math.random() * 4, w: 8 + Math.random() * 10, r: Math.random() * 6, s: (Math.random() - .5) * .2, c: ['#e3202c', '#ffffff', '#ff5a63', '#ffcf33'][Math.random() * 4 | 0] }));
+    const step = (now) => { if (st.i !== me) return; c.clearRect(0, 0, W, H);
+      P.forEach((p) => { p.y += p.v; p.x += Math.sin((now + p.r * 400) / 500) * 1.2; p.r += p.s; c.save(); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); c.restore(); });
+      if (now - t0 < 5000) requestAnimationFrame(step); else c.clearRect(0, 0, W, H); };
+    requestAnimationFrame(step);
+  }
   function renderMission(s) {
     view.innerHTML = `<div class="msn"><div class="ttl"><h1 class="mega">${s.h}</h1><p class="lead">${s.s}</p>
       <div class="cues">${s.cue.map((c, k) => `<span style="--d:${300 + k * 150}ms">${c}</span>`).join('')}</div></div><div class="board"><div class="pwrap" id="pw"></div></div></div>`;
@@ -593,5 +747,5 @@
   $('#joinchip').onclick = () => { $('#qrpop').classList.toggle('on'); if (st.url && window.qrcode) { const q = qrcode(0, 'M'); q.addData(st.url); q.make(); $('#qrpop .q').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); $('#qrpop b').textContent = st.code; } };
   view.addEventListener('click', (e) => { if (e.target.closest('.opt,.qrcard')) return; });
   go(0);
-  window.__st = st; window.__go = go;
+  window.__st = st; window.__go = goNow; window.__goSting = go;
 })();

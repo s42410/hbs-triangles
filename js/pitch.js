@@ -46,7 +46,19 @@
     let y0 = Math.min(...pts.map((p) => p[1])) - pad, y1 = Math.max(...pts.map((p) => p[1])) + pad;
     let w = x1 - x0, h = y1 - y0; const ar = (this.host.clientWidth / this.host.clientHeight) || 16 / 9;
     if (w / h < ar) { const nw = h * ar; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y0 -= (nh - h) / 2; h = nh; }
-    this.svg.setAttribute('viewBox', `${x0.toFixed(2)} ${y0.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+    this.camera([x0, y0, w, h]);
+  };
+  // the camera glides to a new framing (like a TV tactics camera), instead of jumping
+  Pitch.prototype.camera = function (to, ms = 900) {
+    const vb = this.svg.viewBox.baseVal;
+    if (!vb || !vb.width || this._fresh !== false) { this._fresh = false; this.svg.setAttribute('viewBox', to.map((v) => v.toFixed(2)).join(' ')); return; }
+    const from = [vb.x, vb.y, vb.width, vb.height], t0 = performance.now();
+    if (from.every((v, i) => Math.abs(v - to[i]) < .05)) return;
+    cancelAnimationFrame(this._cam);
+    const step = (now) => { const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      this.svg.setAttribute('viewBox', from.map((v, i) => (v + (to[i] - v) * e).toFixed(2)).join(' '));
+      if (k < 1) this._cam = requestAnimationFrame(step); };
+    this._cam = requestAnimationFrame(step);
   };
 
   // players: c = carrier, m<n> = teammate, o<i> = opponent, extra = more of our players (full pitch)
@@ -55,9 +67,10 @@
     if (!g) {
       g = this.nodes[key] = el('g', { class: `pl ${kind}` }, this.top);
       el('ellipse', { class: 'foot', cx: 0, cy: .9, rx: 1.25, ry: .42 }, g);
-      el('circle', { class: 'body', r: 1.15, filter: 'url(#drop)' }, g);
-      el('text', { class: 'num', y: .42 }, g).textContent = label ?? '';
-      if (kind === 'car') el('circle', { class: 'ball', cx: 1.05, cy: .95, r: .42 }, g);
+      const t = el('g', { class: 'tok' }, g);
+      el('circle', { class: 'body', r: 1.15 }, t);
+      el('text', { class: 'num', y: .42 }, t).textContent = label ?? '';
+      if (kind === 'car') el('circle', { class: 'ball', cx: 1.05, cy: .95, r: .42 }, t);
       g.style.transform = `translate(${p[0]}px,${p[1]}px) scale(.01)`;
       requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `translate(${p[0]}px,${p[1]}px)`; }));
     } else g.style.transform = `translate(${p[0]}px,${p[1]}px)`;

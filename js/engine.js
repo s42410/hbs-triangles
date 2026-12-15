@@ -7,7 +7,9 @@
    Units: metres. Pitch 60 x 40, we attack to the right (+x). */
 (function (root) {
   const R = {
-    LANE: 1.6,      // an opponent this close to the passing line cuts it
+    LANE: 2.0,      // an opponent this close to the passing line cuts it (kids: a step and a half)
+    MARK: 1.6,      // an opponent this close to the teammate marks him — not a free option
+    APART: 3,       // two teammates closer than this to each other are one option, not two
     MIN_D: 5, MAX_D: 16,
     MIN_ANG: 45, MAX_ANG: 165,
     STAGGER: 3,
@@ -29,6 +31,8 @@
     if (d > R.MAX_D) return { ok: false, why: 'far', d };
     const o = laneCut(car, m, opp);
     if (o) return { ok: false, why: 'shadow', d, by: o };
+    const mk = opp.find((q) => len(sub(q, m)) < R.MARK);
+    if (mk) return { ok: false, why: 'shadow', d, by: mk };
     return { ok: true, why: '', d };
   }
   function angleAt(c, a, b) {
@@ -43,7 +47,7 @@
     let best = null;
     for (let i = 0; i < open.length; i++) for (let j = i + 1; j < open.length; j++) {
       const a = open[i].m.p, b = open[j].m.p, ang = angleAt(s.car, a, b), stag = Math.abs(a[0] - b[0]);
-      const good = ang >= R.MIN_ANG && ang <= R.MAX_ANG && stag >= R.STAGGER;
+      const good = ang >= R.MIN_ANG && ang <= R.MAX_ANG && stag >= R.STAGGER && len(sub(a, b)) >= R.APART;
       const cand = { pair: [open[i].i, open[j].i], ang, stag, good };
       if (!best || (good && !best.good)) best = cand;
     }
