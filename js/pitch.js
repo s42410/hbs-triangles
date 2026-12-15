@@ -30,8 +30,10 @@
       el('circle', { cx: x + s * 9, cy: PH / 2, r: .25, fill: 'rgba(255,255,255,.75)' }, L); });
     this.arrow = el('g', { class: 'atk' }, svg);
     this.arrow.innerHTML = `<text x="${PW - 1.2}" y="${PH - 1.2}" text-anchor="end">ההתקפה שלנו →</text>`;
+    this.zn = el('g', { class: 'zone' }, svg);       // tap answers: the green area + everyone's spot
     this.under = el('g', { class: 'under' }, svg);   // shadows, lanes, triangle
     this.mid = el('g', { class: 'mid' }, svg);
+    this.gh = el('g', { class: 'ghosts' }, svg);     // where a player moved from
     this.top = el('g', { class: 'top' }, svg);       // players
     this.over = el('g', { class: 'over' }, svg);     // labels
     this.nodes = {};
@@ -73,6 +75,7 @@
     (s.extra || []).forEach((m) => this.player('x' + m.n, m.p, 'mate', m.n));
     for (const k in this.nodes) if (!this.nodes[k].dataset.keep) this.nodes[k].classList.add('gone');
     this.under.innerHTML = ''; this.mid.innerHTML = ''; this.over.innerHTML = '';
+    if (!opt.keepGhost) { this.gh.innerHTML = ''; this.zn.innerHTML = ''; }
     if (s.spots) for (const [k, p] of Object.entries(s.spots)) {
       const g = el('g', { class: 'spot', style: `transform:translate(${p[0]}px,${p[1]}px)` }, this.mid);
       el('circle', { r: 1.5 }, g); el('text', { y: .55 }, g).textContent = k;
@@ -102,6 +105,22 @@
     const w = TRI.R.LANE;
     const s1 = [o[0] - uy * w * .7, o[1] + ux * w * .7], s2 = [o[0] + uy * w * .7, o[1] - ux * w * .7];
     el('polygon', { class: 'shadow', points: [s1, p1, p2, s2].map((p) => p.map((v) => v.toFixed(2)).join(',')).join(' ') }, this.under);
+  };
+
+  // where a player stood before he moved: a faint ring + a dashed path
+  Pitch.prototype.ghost = function (a, b) {
+    el('circle', { class: 'ghost', cx: a[0], cy: a[1], r: 1.15 }, this.gh);
+    el('line', { class: 'gpath', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, this.gh);
+  };
+  // the area where a rule holds, drawn as soft 1 m cells
+  Pitch.prototype.zone = function (ok) {
+    const g = el('g', { class: 'zcells' }, this.zn);
+    for (let x = 2.5; x < 58; x += 1) for (let y = 2.5; y < 38; y += 1) if (ok([x, y])) el('rect', { x: x - .5, y: y - .5, width: 1.02, height: 1.02 }, g);
+  };
+  // one player's tap answer
+  Pitch.prototype.dot = function (p, ok, label, delay = 0) {
+    const g = el('g', { class: 'tdot ' + (ok ? 'ok' : 'no'), style: `transform:translate(${p[0]}px,${p[1]}px);--dl:${delay}ms` }, this.zn);
+    el('circle', { r: .95 }, g); el('text', { y: .36 }, g).textContent = label || '';
   };
 
   Pitch.prototype.caption = function (p, text, cls = '') {

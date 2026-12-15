@@ -17,6 +17,9 @@
     q_far:    { car: [14, 20], mates: [{ n: 6, p: [32, 8] }, { n: 3, p: [10, 29] }], opp: [[18, 17]] },
     q_good2:  { car: [40, 8], mates: [{ n: 11, p: [48, 5] }, { n: 8, p: [35, 16] }], opp: [[44, 10], [41, 14]] },
     // "where should 8 go?" spots
+    // "tap where he should stand" (phones): the right area comes from the rules
+    q_tap1:   { car: [24, 20], mates: [{ n: 6, p: [22, 30] }], opp: [[28, 20], [28, 28]], mover: 8 },
+    q_tap2:   { car: [36, 26], mates: [{ n: 9, p: [44, 20] }], opp: [[41, 25], [39, 32], [47, 24]], mover: 6 },
     q_where:  { car: [24, 20], mates: [{ n: 6, p: [20, 28] }], opp: [[28, 20], [31, 27]], spots: { 'א': [33, 20], 'ב': [18, 32], 'ג': [25, 23], 'ד': [31, 13] }, mover: 8 },
   };
   root.SCENES = S;
