@@ -502,6 +502,61 @@ svg.gl .ftri.win{animation:fwin .7s cubic-bezier(.2,1.5,.4,1)}
 .pth span{position:absolute;bottom:0;inset-inline:0;font:800 11px Heebo;color:#fff;padding:2px 6px;background:linear-gradient(0deg,rgba(0,0,0,.85),transparent)}
 .pth button.g{border-color:rgba(34,197,94,.6)}.pth button.b{border-color:rgba(239,43,54,.6)}
 @media (max-width:760px){.cgrid{grid-template-columns:repeat(2,1fr)}.fbar{gap:3px;bottom:2%}.fbar .chip{font-size:10px;padding:.3em .55em}.ftok i{font-size:9px;top:-1.7em;padding:1px 5px}}
+
+/* ===== classroom / projector mode ===== */
+.iclass{margin-top:12px;font:800 clamp(14px,1.3vw,18px) Heebo;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.3);padding:.6em 1.4em;border-radius:999px;cursor:pointer;backdrop-filter:blur(6px);transition:.2s}
+.iclass:hover{background:rgba(255,213,40,.15);border-color:#ffd528}
+#cls>div{display:none}
+body.proj #cls .ctool{display:flex}
+#cls .show{display:flex!important}
+body.proj .side{display:none}
+body.proj .app{grid-template-columns:1fr}
+body.proj .top h2{font-size:clamp(30px,3vw,52px)}
+body.proj .top .q{font-size:clamp(18px,1.6vw,28px)}
+body.proj .top #replay,body.proj .top #fs,body.proj .top #snd,body.proj .top .cbtn{display:none}
+body.proj .stagewrap{padding:0 1.2vw}
+body.proj .note{font-size:clamp(16px,1.3vw,22px)}
+body.proj .bar{padding:8px 1.2vw 64px}
+.ctool{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:60;gap:4px;align-items:center;padding:6px;border-radius:16px;background:rgba(12,8,10,.82);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);box-shadow:0 16px 40px rgba(0,0,0,.6);opacity:.35;transition:opacity .3s}
+.ctool:hover{opacity:1}
+.ctool button{font:800 14px Heebo;color:#fff;background:transparent;border:0;padding:8px 12px;border-radius:10px;cursor:pointer}
+.ctool button:hover{background:rgba(255,255,255,.1)}
+.ctool button.x{color:#ff8a92}
+.ctool .sep{width:1px;height:22px;background:rgba(255,255,255,.15);margin:0 4px}
+body.pen .ctool button[data-a=pen]{background:#ffd528;color:#14161c}
+.cboard{position:fixed;top:12px;left:18px;z-index:55;align-items:center;gap:10px;padding:6px 10px;border-radius:18px;background:rgba(12,8,10,.85);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.cboard .tm{display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:12px;cursor:pointer;border:2px solid transparent;transition:.25s}
+.cboard .tm b{font:900 16px Heebo}.cboard .tm span{font:900 32px/1 Heebo;min-width:1.2em;text-align:center}
+.cboard .t0{background:linear-gradient(135deg,#e3202c,#8e0a12);color:#fff}
+.cboard .t1{background:linear-gradient(135deg,#fff,#cfd3dc);color:#14161c}
+.cboard .tm.turn{border-color:#ffd528;box-shadow:0 0 0 3px rgba(255,213,40,.35),0 0 24px rgba(255,213,40,.5);transform:scale(1.06)}
+.cboard .tm.hit{animation:scoreHit .55s cubic-bezier(.2,1.6,.4,1)}
+.cboard .vs{font:800 12px Heebo;color:#9aa0ab}
+.cboard .creset{background:none;border:0;color:#9aa0ab;font-size:16px;cursor:pointer}
+.chelp,.cpick,.cvote,.cblack{position:fixed;inset:0;z-index:70;align-items:center;justify-content:center;background:rgba(5,3,4,.78);backdrop-filter:blur(8px)}
+.chelp .hb{background:linear-gradient(180deg,#1c1013,#0d0709);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:26px 34px;max-width:720px;color:#e9ebf0;font:500 18px/1.9 Heebo;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.chelp h3{margin:0 0 8px;font:900 26px Heebo;color:#fff}.chelp p{margin:0}.chelp small{color:#9aa0ab}
+.chelp kbd{font:800 14px Heebo;background:#2a2d36;border:1px solid #444a57;border-bottom-width:3px;border-radius:7px;padding:1px 8px;color:#ffd528}
+.chelp .hclose{margin-top:14px;font:800 16px Heebo;background:#d7141f;color:#fff;border:0;border-radius:10px;padding:8px 22px;cursor:pointer}
+.cpick .pk{text-align:center}
+.pkq{font:900 clamp(28px,3.4vw,54px) Heebo;color:#fff;margin-bottom:10px}
+.pkn{font:900 clamp(140px,22vw,340px)/1 Heebo;color:#fff;width:1.6em;height:1.6em;display:grid;place-items:center;margin:auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff4a55,#8e0a12 70%);border:8px solid #fff;box-shadow:0 0 80px rgba(215,20,31,.7)}
+.cpick.done .pkn{animation:pkWin .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pkWin{50%{transform:scale(1.15)}}
+.pkm{font:900 clamp(30px,3.6vw,60px) Heebo;color:#ffd528;min-height:1.3em;margin-top:14px;text-shadow:0 0 30px rgba(255,213,40,.6)}
+.cvote .vb{text-align:center}
+.vt{font:900 clamp(50px,7vw,120px) Heebo;color:#fff;letter-spacing:-1px}
+.vc{font:900 clamp(120px,18vw,280px)/1 Heebo;color:#ffd528;text-shadow:0 0 60px rgba(255,213,40,.6)}
+.vc.pop{animation:pkWin .5s cubic-bezier(.2,1.6,.4,1)}
+.vh{display:flex;gap:40px;justify-content:center;margin-top:16px;font:800 clamp(20px,2vw,32px) Heebo;color:#e9ebf0}
+.vh span{display:flex;flex-direction:column;align-items:center;gap:6px}.vh i{font-style:normal;font-size:1.8em}
+.cblack{background:#050304;cursor:pointer}
+body.black .cblack{display:flex!important}
+.cblack div{display:flex;flex-direction:column;align-items:center;gap:20px}
+.cblack img{width:min(22vw,220px);opacity:.9}.cblack b{font:900 clamp(30px,3vw,48px) Heebo;color:#fff;opacity:.85}
+#cpen{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
+body.pen #cpen{pointer-events:auto;cursor:crosshair}
+@media (max-width:760px){.cbtn{display:none}.iclass{display:none}}
 </style>
 </head>
 <body>
@@ -580,5 +635,6 @@ svg.gl .ftri.win{animation:fwin .7s cubic-bezier(.2,1.5,.4,1)}
 <script src="moments.js"></script>
 <script src="app.js"></script>
 <script src="fx.js"></script>
+<script src="class.js"></script>
 </body>
 </html>
