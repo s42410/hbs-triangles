@@ -83,7 +83,9 @@
       tokens: [19, 11, 16], given: 8 },
     { n: '6', t: 'ספריית רגעים', g: '12 רגעים · 2 משחקים', type: 'library', title: 'ספריית הרגעים שלנו', q: 'בחרו רגע, צפו, והחליטו: יש משולש או שהוא נשבר?', tag: 'גדנ"א · מזכרת בתיה' },
     { n: '7', t: 'אתגר מהיר', g: 'משולש או נשבר? על זמן', type: 'blitz', title: 'אתגר מהיר', q: '8 רגעים, 7 שניות לכל אחד. משולש או נשבר?', tag: 'שיא אישי' },
-    { n: '8', t: '3 דברים לזכור', g: 'וגם משימה לאימון', type: 'rules', title: '3 דברים לזכור', tag: '' },
+    { n: '8', t: 'תקנו את הרגע', g: 'גוררים שחקן – ובונים משולש', type: 'fix', title: 'תקנו את הרגע', q: 'המשולש נשבר. גררו את החברים המסומנים למקום שבו יש מסירה פתוחה, בזווית.', tag: 'רגעים אמיתיים' },
+    { n: '9', t: 'כרטיסי השחקנים', g: 'הרגעים של כל אחד', type: 'cards', title: 'כרטיסי השחקנים', q: 'לחצו על כרטיס – ותראו את הרגעים שלו מהמשחקים.', tag: 'ילדים ג׳ לבן' },
+    { n: '10', t: '3 דברים לזכור', g: 'וגם משימה לאימון', type: 'rules', title: '3 דברים לזכור', tag: '' },
   ];
 
   // ============ STATE ============
@@ -191,7 +193,7 @@
     $('bPlay').hidden = s.type !== 'clip';
     $('bAns').hidden = !s.answer && s.type !== 'clip'; $('bAns').textContent = s.type === 'drag' ? 'בדקו!' : s.answer ? 'הצג תשובה' : 'הצג סימונים';
     $('bMarks').hidden = s.type !== 'clip';
-    $('bReset').hidden = !(s.type === 'drag' || s.type === 'lab'); $('bBack').hidden = true;
+    $('bReset').hidden = !(s.type === 'drag' || s.type === 'lab' || s.type === 'fix'); $('bBack').hidden = true;
     $('bNext').hidden = i === ST.length - 1; $('bNext').textContent = 'הבא ←';
     if (s.type === 'lab') { $('lab').classList.add('show'); startLevel(lvl); legend([['', 'משולש'], ['d', 'מסירה פתוחה'], ['x', 'מסירה חסומה'], ['o', 'יריב']]); }
     if (s.type === 'board') { $('board').classList.add('show'); drawBoard(true); markDone(i); legend([['', 'משולש'], ['d', 'מסירה ארוכה אפשרית']]); }
@@ -199,6 +201,8 @@
     if (s.type === 'drag') { $('live').style.display = 'block'; setImg(img0, s.clean); buildTokens(s); showPins(s.pins, null, s.given); legend([['', 'המספר שלך'], ['d', 'איפה עמדנו באמת']]); }
     if (s.type === 'library') { libGrid(); legend([['', 'משולש'], ['d', 'מסירה פתוחה'], ['x', 'מסירה חסומה']]); $('note').innerHTML = 'כל רגע נבדק בווידאו: <b>המספרים והשמות הם מהחולצה</b>. "?" = חבר שלא רואים לו את המספר.'; }
     if (s.type === 'blitz') { blitzIntro(); legend([]); $('note').innerHTML = 'מסתכלים על התמונה ומחליטים מהר. <b>יש למחזיק בכדור 2 חברים פתוחים בזווית?</b>'; }
+    if (s.type === 'fix') { $('live').style.display = 'block'; fixStart(FX.k); legend([['', 'משולש'], ['d', 'מסירה פתוחה'], ['x', 'מסירה חסומה'], ['o', 'יריב']]); }
+    if (s.type === 'cards') { cardsGrid(); legend([]); $('note').innerHTML = 'כל מספר וכל שם – <b>מהחולצה בווידאו</b>. זהב = 3 משולשים ומעלה.'; }
     if (s.type === 'rules') { drawRules(); requestAnimationFrame(() => $('rules').classList.add('show')); markDone(i); legend([]); $('note').innerHTML = ''; }
   }
 
@@ -220,7 +224,7 @@
     else { img1.classList.remove('show'); clearPins(); }
     $('bMarks').textContent = marksOn ? 'הסתר סימונים' : 'הצג סימונים';
   };
-  $('bReset').onclick = () => { const s = ST[cur]; if (s.type === 'drag') { gl.innerHTML = ''; img1.classList.remove('show'); showPins(s.pins, null, s.given); buildTokens(s); } else startLevel(lvl); };
+  $('bReset').onclick = () => { const s = ST[cur]; if (s.type === 'drag') { gl.innerHTML = ''; img1.classList.remove('show'); showPins(s.pins, null, s.given); buildTokens(s); } else if (s.type === 'fix') fixStart(FX.k); else startLevel(lvl); };
   $('bNext').onclick = () => {
     if (ST[cur].type === 'library' && curM) return nextMoment();
     if (ST[cur].type === 'lab' && lvl < LEVELS.length - 1) { startLevel(lvl + 1); return; }
@@ -340,6 +344,98 @@
       };
       requestAnimationFrame(step);
     }, delay);
+  }
+
+  // ============ FIX THE MOMENT: drag the blocked teammates until the carrier has a triangle ============
+  const FIXM = () => MOM.filter((M) => !M.good);
+  const FX = { k: 0, M: null, pos: {}, solved: new Set(JSON.parse(localStorage.getItem('tri_fixed') || '[]')) };
+  const reach = (y) => 20 + 0.045 * y;  // how close an opponent must be to cut a lane: players far away look smaller
+  function laneCut(a, b, opp) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    return opp.some((o) => { const t = ((o[0] - a[0]) * dx + (o[1] - a[1]) * dy) / L2; if (t < 0.08 || t > 0.95) return false;
+      const px = a[0] + t * dx, py = a[1] + t * dy; return Math.hypot(o[0] - px, o[1] - py) < reach(py); });
+  }
+  function fixCheck() {
+    const M = FX.M, c = M.car.f, P = M.mates.map((q, i) => FX.pos[i] || q.f);
+    const lanes = P.map((p, i) => {
+      if (M.mates[i].open) return { p, ok: true, why: '' };   // checked by eye in the video: open
+      const d = Math.hypot(p[0] - c[0], p[1] - c[1]);
+      const marked = M.opp.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < reach(p[1]) * 0.8);
+      const why = d < 110 ? 'קרוב מדי' : d > 720 ? 'רחוק מדי' : marked ? 'יריב צמוד אליו' : laneCut(c, p, M.opp) ? 'יריב באמצע' : '';
+      return { p, ok: !why, why };
+    });
+    const v = (p) => [p[0] - c[0], p[1] - c[1]], a = v(P[0]), b = v(P[1]);
+    const ang = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b) || 1)))) * 180 / Math.PI;
+    const angled = ang > 25 && ang < 155;
+    return { lanes, angled, win: lanes.every((l) => l.ok) && angled };
+  }
+  function fixDraw(final) {
+    const M = FX.M, c = M.car.f, r = fixCheck();
+    let h = M.opp.map((o) => `<g class="fopp"><ellipse cx="${o[0]}" cy="${o[1]}" rx="${reach(o[1]) * 0.8}" ry="${reach(o[1]) * 0.28}"/><circle cx="${o[0]}" cy="${o[1] - 8}" r="9"/></g>`).join('');
+    if (r.win) h += `<polygon class="ftri${final ? ' win' : ''}" points="${[c, ...r.lanes.map((l) => l.p)].map((p) => p.join(',')).join(' ')}"/>`;
+    h += r.lanes.map((l) => `<line class="flane ${l.ok ? 'ok' : 'no'}" x1="${c[0]}" y1="${c[1]}" x2="${l.p[0]}" y2="${l.p[1]}"/>`).join('');
+    h += `<ellipse class="cring" cx="${c[0]}" cy="${c[1]}" rx="38" ry="13"/>`;
+    gl.innerHTML = h;
+    const bad = r.lanes.map((l, i) => !l.ok && `${pinName(M.mates[i])}: ${l.why}`).filter(Boolean);
+    $('note').innerHTML = r.win ? '<b>יש משולש!</b> שתי מסירות פתוחות, בזווית.' : bad.length ? bad.join(' · ') : '<b>שתי המסירות פתוחות – אבל בקו ישר.</b> זוזו לזווית.';
+    return r;
+  }
+  const pinName = (q) => q.nm ? `${q.nm} (${q.n})` : q.n === '?' ? 'החבר' : `(${q.n})`;
+  function fixStart(k) {
+    const L = FIXM(); FX.k = (k + L.length) % L.length; const M = FX.M = L[FX.k]; FX.pos = {};
+    stageClear(); $('live').style.display = 'block'; img0.src = mImg(M); img0.classList.add('show');
+    $('title').textContent = `תקנו את הרגע · ${M.game}, דקה ${M.min}`;
+    const pin = (L2, p, cls) => `<div class="pin show ${cls}${L2.n === '?' ? ' unk' : ''}" style="${pct(p[0], p[1] - 10)}"><b>${L2.n}${L2.nm ? `<small>${L2.nm}</small>` : ''}</b></div>`;
+    pins.innerHTML = pin(M.car, M.car.h, 'carrier') + M.mates.map((q) => q.open ? pin(q, q.h, '') : '').join('');
+    tokens.innerHTML = `<div class="fbar">${FIXM().map((m, i) => `<button class="chip${i === FX.k ? ' on' : ''}${FX.solved.has(m.id) ? ' done' : ''}" data-k="${i}">${FX.solved.has(m.id) ? '✓ ' : ''}רגע ${i + 1}</button>`).join('')}</div>`;
+    tokens.querySelectorAll('.fbar .chip').forEach((b) => b.onclick = () => fixStart(+b.dataset.k));
+    M.mates.forEach((q, i) => {
+      if (q.open) return;
+      const t = document.createElement('div'); t.className = 'tok ftok'; t.innerHTML = `${q.n}<i>גררו אותי</i>`; t.style.cssText = pct(q.f[0], q.f[1]); tokens.appendChild(t);
+      t.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); t.classList.add('drag'); t.querySelector('i')?.remove(); const st = $('stage').getBoundingClientRect();
+        const move = (ev) => { const x = Math.min(Math.max((ev.clientX - st.left) / st.width, 0), 1) * W, y = Math.min(Math.max((ev.clientY - st.top) / st.height, 0.05), 1) * H;
+          FX.pos[i] = [Math.round(x), Math.round(y)]; t.style.cssText = pct(x, y); fixDraw(false); };
+        const up = () => { t.classList.remove('drag'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); fixDone(); };
+        addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+      });
+    });
+    fixDraw(false);
+    $('q').textContent = 'גררו את החבר המסומן בצהוב למקום שבו יש לו מסירה פתוחה – ובזווית מהחבר השני.';
+  }
+  function fixDone() {
+    const r = fixDraw(true); if (!r.win) return;
+    const v = $('verdict'); v.innerHTML = '<b>✓ תיקנתם!</b>'; v.className = 'verdict g'; void v.offsetWidth; v.classList.add('show'); v.style.animationDelay = '0s';
+    if (!FX.solved.has(FX.M.id)) { FX.solved.add(FX.M.id); localStorage.setItem('tri_fixed', JSON.stringify([...FX.solved])); addStar(2); }
+    if (FX.solved.size >= FIXM().length) markDone(cur);
+    tokens.querySelector(`.fbar .chip[data-k="${FX.k}"]`)?.classList.add('done');
+  }
+
+  // ============ PLAYER CARDS: every shirt number we read, with his real moments ============
+  function cardsGrid() {
+    stageClear(); const P = {};
+    MOM.forEach((M) => [M.car, ...M.mates].forEach((L) => {
+      if (typeof L.n !== 'number') return;
+      const p = P[L.n] = P[L.n] || { n: L.n, nm: '', good: [], learn: [] }; if (L.nm) p.nm = L.nm;
+      const inTri = M.good || (L !== M.car && L.open);
+      (inTri ? p.good : p.learn).includes(M) || (inTri ? p.good : p.learn).push(M);
+    }));
+    const list = Object.values(P).sort((a, b) => b.good.length - a.good.length || a.n - b.n);
+    const tier = (g) => g >= 3 ? 'gold' : g === 2 ? 'silver' : 'bronze';
+    const el = $('libx');
+    el.innerHTML = `<div class="cgrid">${list.map((p, i) => `<div class="pcard ${tier(p.good.length)}" style="--d:${i * 50}ms" tabindex="0"><div class="pin3">
+      <div class="pf"><div class="pnum">${p.n}</div><div class="pnm">${p.nm || '&nbsp;'}</div>
+        <svg viewBox="0 0 60 40" class="ptri"><polygon points="30,4 56,36 4,36"/></svg>
+        <div class="pst"><span><b>${p.good.length}</b>במשולש</span><span><b>${p.learn.length}</b>ללמוד</span></div></div>
+      <div class="pb"><div class="pbh">${p.nm || ''} (${p.n})</div><div class="pth">${[...p.good, ...p.learn].map((M) => `<button data-id="${M.id}" class="${M.good ? 'g' : 'b'}"><img src="media/lib/m${M.id}_t.jpg" alt=""><span>${M.good ? '✓' : '✗'} ${M.game.split(' ')[0]} · ${M.min}'</span></button>`).join('')}</div></div>
+    </div></div>`).join('')}</div>`;
+    el.classList.add('show');
+    el.querySelectorAll('.pcard').forEach((c) => c.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-id]');
+      if (b) { const lib = ST.findIndex((s) => s.type === 'library'); go(lib); openMoment(MOM.find((M) => M.id === +b.dataset.id)); return; }
+      c.classList.toggle('flip');
+    }));
+    markDone(cur);
   }
   function nextMoment() { const L = libList(); const i = L.indexOf(curM); openMoment(L[(i + 1) % L.length]); }
 

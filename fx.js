@@ -71,4 +71,30 @@
   // 6. stage reacts to station change: a quick lift
   const stage = $('stage');
   new MutationObserver(() => { if (reduce) return; stage.classList.remove('enter'); void stage.offsetWidth; stage.classList.add('enter'); }).observe($('kicker'), { childList: true, characterData: true, subtree: true });
+
+  // 7. sound: whistle when the play freezes, a chime for every star, a big cheer on "תיקנתם"/new record. Off = remembered.
+  let AC = null, on = localStorage.getItem('tri_snd') !== '0';
+  const ac = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
+  const tone = (f, t0, d, type = 'sine', g = .18, f2) => { const a = ac(), o = a.createOscillator(), v = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, a.currentTime + t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + t0 + d); v.gain.setValueAtTime(0, a.currentTime + t0); v.gain.linearRampToValueAtTime(g, a.currentTime + t0 + .015);
+    v.gain.exponentialRampToValueAtTime(.001, a.currentTime + t0 + d); o.connect(v).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + d + .05); };
+  const SND = {
+    whistle() { const a = ac(), o = a.createOscillator(), l = a.createOscillator(), lg = a.createGain(), v = a.createGain(); o.frequency.value = 2900; l.frequency.value = 38; lg.gain.value = 160;
+      l.connect(lg).connect(o.frequency); v.gain.setValueAtTime(0, a.currentTime); v.gain.linearRampToValueAtTime(.07, a.currentTime + .03); v.gain.setValueAtTime(.07, a.currentTime + .38); v.gain.exponentialRampToValueAtTime(.001, a.currentTime + .5);
+      o.connect(v).connect(a.destination); o.start(); l.start(); o.stop(a.currentTime + .55); l.stop(a.currentTime + .55); },
+    star() { [880, 1175, 1568].forEach((f, i) => tone(f, i * .07, .35, 'triangle', .14)); },
+    cheer() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .09, .5, 'triangle', .15)); const a = ac(), n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * 1.2, a.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length) * .5; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; const v = a.createGain(); v.gain.value = .12;
+      n.buffer = b; n.connect(f).connect(v).connect(a.destination); n.start(a.currentTime + .1); },
+    no() { tone(220, 0, .28, 'sawtooth', .07, 150); },
+    tick() { tone(1500, 0, .05, 'square', .03); },
+  };
+  const play = (k) => { if (!on) return; try { SND[k](); } catch (e) {} };
+  const mute = document.createElement('button'); mute.id = 'snd'; mute.className = 'fs'; const lab = () => (mute.textContent = on ? '🔊 צלילים' : '🔇 שקט'); lab();
+  mute.onclick = () => { on = !on; localStorage.setItem('tri_snd', on ? '1' : '0'); lab(); play('tick'); }; $('fs')?.before(mute);
+  new MutationObserver(() => { const n = +score.textContent || 0; if (n > (mute._s || 0)) play('star'); mute._s = n; }).observe(score, { childList: true, characterData: true, subtree: true });
+  const q = $('quiz'); let qs = false; new MutationObserver(() => { const s = q.classList.contains('show'); if (s && !qs) play('whistle'); qs = s; }).observe(q, { attributes: true, attributeFilter: ['class'] });
+  const vd = $('verdict'); new MutationObserver(() => { if (!vd.classList.contains('show')) return; const t = vd.textContent; if (t.includes('תיקנתם')) play('cheer'); }).observe(vd, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver((ms) => { if (ms.some((m) => m.target.classList?.contains('wrong') && !(m.oldValue || '').includes('wrong'))) play('no'); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  addEventListener('tri-sound', (e) => play(e.detail));
 })();
