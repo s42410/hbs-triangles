@@ -349,6 +349,76 @@ svg.gl{pointer-events:none}
 .pin.unk b::after{border-top-color:#3a3436}
 .pin b.gkp{font-size:clamp(12px,1.1vw,18px);background:#ffd528;color:#14161C}
 .pin b.gkp::after{border-top-color:#ffd528}
+
+/* ===== moments library ===== */
+.libx{position:absolute;inset:0;z-index:6;overflow:auto;padding:clamp(12px,2vw,26px);background:radial-gradient(120% 90% at 80% -10%,rgba(215,20,31,.22),transparent 60%),linear-gradient(180deg,#14161c,#0b0c10);scrollbar-width:thin}
+.lhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:clamp(10px,1.4vw,18px);flex-wrap:wrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:700 clamp(12px,1vw,15px) Heebo,Arial;color:#cfd2da;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);padding:.45em 1em;border-radius:999px;cursor:pointer;transition:.2s}
+.chip:hover{border-color:rgba(255,80,90,.6);color:#fff}
+.chip.on{background:linear-gradient(135deg,#e3202c,#9e0f18);color:#fff;border-color:transparent;box-shadow:0 6px 20px rgba(215,20,31,.4)}
+.lcount{display:flex;align-items:center;gap:10px;color:#fff;font:900 clamp(16px,1.5vw,22px) Heebo}
+.lcount small{display:block;font-size:.55em;font-weight:600;color:#9aa0ab}
+.lring{width:clamp(34px,3vw,46px);aspect-ratio:1;border-radius:50%;background:conic-gradient(#ffd528 calc(var(--p)*360deg),rgba(255,255,255,.1) 0);-webkit-mask:radial-gradient(circle,transparent 55%,#000 57%);mask:radial-gradient(circle,transparent 55%,#000 57%)}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(150px,17vw,240px),1fr));gap:clamp(10px,1.2vw,16px)}
+.mcard{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.1);padding:0;cursor:pointer;background:#000;opacity:0;transform:translateY(14px) scale(.97);animation:cardIn .5s cubic-bezier(.2,.9,.3,1.2) var(--d) forwards;transition:box-shadow .25s,border-color .25s}
+@keyframes cardIn{to{opacity:1;transform:none}}
+.mcard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1!important;transition:transform .5s,filter .3s;filter:saturate(.85) brightness(.82)}
+.mcard:hover{border-color:rgba(255,80,90,.7);box-shadow:0 12px 34px rgba(215,20,31,.35)}
+.mcard:hover img{transform:scale(1.07);filter:none}
+.mcard::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.85))}
+.minfo{position:absolute;inset:auto 10px 8px 10px;z-index:2;text-align:right;color:#fff;font:900 clamp(12px,1vw,15px) Heebo;line-height:1.15}
+.minfo small{display:block;font-weight:600;color:#c9ccd4;font-size:.85em}
+.mv{position:absolute;top:8px;inset-inline-start:8px;z-index:2;font:900 clamp(11px,.9vw,14px) Heebo;padding:.25em .7em;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+.mv.g{background:#16a34a;border-color:#4ade80}.mv.b{background:#d7141f;border-color:#ff6b74}
+.mplay{position:absolute;left:50%;top:44%;z-index:2;transform:translate(-50%,-50%) scale(.8);width:clamp(34px,3vw,48px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-style:normal;color:#fff;background:rgba(215,20,31,.85);box-shadow:0 0 0 6px rgba(215,20,31,.25);opacity:0;transition:.25s;padding-left:3px}
+.mcard:hover .mplay{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.mcard.seen{border-color:rgba(255,213,40,.35)}
+/* overlay drawing */
+svg.gl .mtri{fill:rgba(215,20,31,.26);stroke:#ff3b46;stroke-width:5;stroke-linejoin:round;opacity:0;animation:triIn .7s .55s ease forwards;filter:drop-shadow(0 0 10px rgba(255,40,50,.8))}
+@keyframes triIn{from{opacity:0}to{opacity:1}}
+svg.gl .lane{stroke-width:7;stroke-linecap:round;fill:none;animation:laneDraw .55s ease forwards}
+svg.gl .lane.ok{stroke:#ffd528;filter:drop-shadow(0 0 6px rgba(255,213,40,.9))}
+svg.gl .lane.no{stroke:#ff3b46;opacity:.9}
+@keyframes laneDraw{to{stroke-dashoffset:0}}
+svg.gl .xm{opacity:0;transform:scale(.2);animation:xIn .35s cubic-bezier(.2,1.8,.4,1) forwards}
+svg.gl .xm circle{fill:#d7141f;stroke:#fff;stroke-width:3}svg.gl .xm path{stroke:#fff;stroke-width:4;stroke-linecap:round}
+@keyframes xIn{to{opacity:1;transform:scale(1)}}
+svg.gl .mring{fill:rgba(215,20,31,.25);stroke:#ff3b46;stroke-width:4}
+svg.gl .cring{fill:rgba(255,213,40,.22);stroke:#ffd528;stroke-width:5}
+svg.gl .cring2{fill:none;stroke:#ffd528;stroke-width:3;transform-box:fill-box;transform-origin:center;animation:ringPulse 1.4s ease-out infinite}
+@keyframes ringPulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.3);opacity:0}}
+.pin.carrier b{background:#ffd528;color:#14161c;border-color:#fff;box-shadow:0 0 22px rgba(255,213,40,.8),0 4px 10px rgba(0,0,0,.6)}
+.pin.carrier b::after{border-top-color:#ffd528}
+.verdict{position:absolute;top:5%;left:4%;width:max-content;transform-origin:left top;z-index:7;transform:scale(2) rotate(-8deg);opacity:0;pointer-events:none}
+.verdict b{display:block;font:900 clamp(16px,2vw,32px) Heebo;padding:.1em .6em;border-radius:.3em;color:#fff;border:4px solid #fff;letter-spacing:.02em;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+.verdict.g b{background:linear-gradient(135deg,#22c55e,#15803d)}.verdict.b b{background:linear-gradient(135deg,#ef2b36,#9e0f18)}
+.verdict.show{animation:stampIn .5s cubic-bezier(.2,1.4,.4,1) .9s forwards}
+@keyframes stampIn{to{opacity:1;transform:scale(1) rotate(-4deg)}}
+.libx.show~.bug{display:none}
+/* quick challenge */
+.bz-start{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;gap:clamp(6px,1vw,12px)}
+.bz-start h3{font:900 clamp(26px,3.4vw,54px) Heebo;margin:0;letter-spacing:-.01em}
+.bz-start p{color:#c9ccd4;font-size:clamp(14px,1.3vw,19px);line-height:1.6;margin:0}
+.bz-bolt{font-size:clamp(44px,5vw,80px);filter:drop-shadow(0 0 24px rgba(255,213,40,.8));animation:bolt 1.6s ease-in-out infinite}
+@keyframes bolt{50%{transform:scale(1.12) rotate(-6deg)}}
+.bz-best{color:#9aa0ab;font-weight:700}.bz-best b{color:#ffd528}
+.bz-rec{font:900 clamp(18px,1.8vw,26px) Heebo;color:#ffd528;animation:bolt 1.2s infinite}
+.bz-go{margin-top:8px;font:900 clamp(16px,1.5vw,22px) Heebo;color:#fff;border:0;border-radius:999px;padding:.7em 2.2em;cursor:pointer;background:linear-gradient(135deg,#ef2b36,#9e0f18);box-shadow:0 10px 30px rgba(215,20,31,.5),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .2s}
+.bz-go:hover{transform:translateY(-2px) scale(1.03)}
+.bz-score{font:900 clamp(64px,8vw,130px)/1 Heebo;background:linear-gradient(180deg,#fff,#ffd528);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bz-score small{font-size:.35em;color:#9aa0ab;-webkit-text-fill-color:#9aa0ab}
+.bz-miss{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.bz-miss button{width:clamp(110px,11vw,160px);border:1px solid rgba(255,255,255,.15);border-radius:10px;overflow:hidden;padding:0;background:#000;cursor:pointer;color:#fff;font:700 12px Heebo}
+.bz-miss img{display:block;width:100%;opacity:1!important;position:static}.bz-miss span{display:block;padding:4px}
+.quiz.bz{top:auto;bottom:4%;}
+.bzhud{display:flex;gap:14px;align-items:center;justify-content:center;color:#fff;font:900 clamp(15px,1.4vw,21px) Heebo;margin-bottom:6px}
+.bzhud small{color:#9aa0ab;font-size:.7em}.bzs{color:#ffd528}.bzst{color:#ff8a3d;animation:bolt 1s infinite}
+.bzt{height:7px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin:0 auto 10px;width:min(420px,80%)}
+.bzt i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff3b46,#ffd528);transform-origin:right;animation:tdown 7s linear forwards}
+.bzt.stop i{animation-play-state:paused}
+@keyframes tdown{to{transform:scaleX(0)}}
+@media (max-width:760px){.stage:has(.libx.show){aspect-ratio:auto;height:72vh}.lgrid{grid-template-columns:1fr 1fr}.lhead{gap:8px}.chip{padding:.35em .8em}}
 </style>
 </head>
 <body>
@@ -389,6 +459,8 @@ svg.gl{pointer-events:none}
       <div class="pins" id="pins"></div>
       <div class="tokens" id="tokens"></div>
       <div class="hud"><i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i><div class="live" id="live"><i></i>מהמשחק</div></div>
+      <div class="libx layer" id="libx"></div>
+      <div class="verdict" id="verdict"></div>
       <div class="quiz layer" id="quiz"></div>
       <img class="bug" src="media/coach_logo.png" alt="">
       <div class="wipe" id="wipe"><i></i></div>
@@ -400,6 +472,7 @@ svg.gl{pointer-events:none}
       <button class="btn yel" id="bAns">הצג תשובה</button>
       <button class="btn" id="bMarks">הסתר סימונים</button>
       <button class="btn" id="bReset">↺ התחל מחדש</button>
+      <button class="btn" id="bBack">→ כל הרגעים</button>
       <button class="btn next" id="bNext">הבא ←</button>
       <div class="legend" id="legend"></div>
       <div class="note" id="note"></div>
@@ -416,11 +489,12 @@ svg.gl{pointer-events:none}
     <div class="introLogo"><img src="media/coach_logo.png" alt="Steve Rabaev Coach"></div>
     <div class="ibar"></div>
     <h1>המשולשים <span>שלנו</span></h1>
-    <div class="isub">הפועל באר שבע · ילדים ג׳ לבן · <b>מסלול לימוד ב-6 תחנות</b></div>
+    <div class="isub">הפועל באר שבע · ילדים ג׳ לבן · <b>מסלול לימוד ב-8 תחנות · 15 רגעים אמיתיים</b></div>
     <button class="igo" id="igo">יוצאים לדרך ▶</button>
   </div>
   <div class="ihint">לחיצה או Enter כדי להתחיל</div>
 </div>
+<script src="moments.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

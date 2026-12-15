@@ -81,7 +81,9 @@
       title: 'איפה אני? – מהמשחק', q: 'לוי (8) קיבל בכנף ימין. איפה עמדו מאור (19), שילו (11) ואיתי (16)?', tag: 'מזכרת בתיה · 19:45',
       note: 'השחקנים שלנו מוסתרים. כל ילד גורר את <b>המספר שעל החולצה שלו</b> למקום שבו הוא עמד, ואז לוחצים "בדקו!".',
       tokens: [19, 11, 16], given: 8 },
-    { n: '6', t: '3 דברים לזכור', g: 'וגם משימה לאימון', type: 'rules', title: '3 דברים לזכור', tag: '' },
+    { n: '6', t: 'ספריית רגעים', g: '12 רגעים · 2 משחקים', type: 'library', title: 'ספריית הרגעים שלנו', q: 'בחרו רגע, צפו, והחליטו: יש משולש או שהוא נשבר?', tag: 'גדנ"א · מזכרת בתיה' },
+    { n: '7', t: 'אתגר מהיר', g: 'משולש או נשבר? על זמן', type: 'blitz', title: 'אתגר מהיר', q: '8 רגעים, 7 שניות לכל אחד. משולש או נשבר?', tag: 'שיא אישי' },
+    { n: '8', t: '3 דברים לזכור', g: 'וגם משימה לאימון', type: 'rules', title: '3 דברים לזכור', tag: '' },
   ];
 
   // ============ STATE ============
@@ -132,7 +134,8 @@
   function hideAll() {
     vid.pause(); vid.onended = null; vid.removeAttribute('src'); vid.load(); vid.style.display = 'none';
     img0.classList.remove('show'); img1.classList.remove('show'); clearPins(); tokens.innerHTML = ''; gl.innerHTML = '';
-    ['lab', 'board', 'rules', 'quiz', 'realbox'].forEach((id) => $(id).classList.remove('show'));
+    ['lab', 'board', 'rules', 'quiz', 'realbox', 'libx', 'verdict'].forEach((id) => $(id).classList.remove('show'));
+    clearTimeout(BZ.timer); BZ.on = false; $('libx').innerHTML = '';
     $('live').style.display = 'none';
   }
 
@@ -188,17 +191,20 @@
     $('bPlay').hidden = s.type !== 'clip';
     $('bAns').hidden = !s.answer && s.type !== 'clip'; $('bAns').textContent = s.type === 'drag' ? 'בדקו!' : s.answer ? 'הצג תשובה' : 'הצג סימונים';
     $('bMarks').hidden = s.type !== 'clip';
-    $('bReset').hidden = !(s.type === 'drag' || s.type === 'lab');
+    $('bReset').hidden = !(s.type === 'drag' || s.type === 'lab'); $('bBack').hidden = true;
     $('bNext').hidden = i === ST.length - 1; $('bNext').textContent = 'הבא ←';
     if (s.type === 'lab') { $('lab').classList.add('show'); startLevel(lvl); legend([['', 'משולש'], ['d', 'מסירה פתוחה'], ['x', 'מסירה חסומה'], ['o', 'יריב']]); }
     if (s.type === 'board') { $('board').classList.add('show'); drawBoard(true); markDone(i); legend([['', 'משולש'], ['d', 'מסירה ארוכה אפשרית']]); }
     if (s.type === 'clip') { playClip(s); legend([['', 'משולש'], ['d', 'מסירה אפשרית']]); }
     if (s.type === 'drag') { $('live').style.display = 'block'; setImg(img0, s.clean); buildTokens(s); showPins(s.pins, null, s.given); legend([['', 'המספר שלך'], ['d', 'איפה עמדנו באמת']]); }
+    if (s.type === 'library') { libGrid(); legend([['', 'משולש'], ['d', 'מסירה פתוחה'], ['x', 'מסירה חסומה']]); $('note').innerHTML = 'כל רגע נבדק בווידאו: <b>המספרים והשמות הם מהחולצה</b>. "?" = חבר שלא רואים לו את המספר.'; }
+    if (s.type === 'blitz') { blitzIntro(); legend([]); $('note').innerHTML = 'מסתכלים על התמונה ומחליטים מהר. <b>יש למחזיק בכדור 2 חברים פתוחים בזווית?</b>'; }
     if (s.type === 'rules') { drawRules(); requestAnimationFrame(() => $('rules').classList.add('show')); markDone(i); legend([]); $('note').innerHTML = ''; }
   }
 
   // ============ BUTTONS ============
-  $('bPlay').onclick = () => playClip(ST[cur]);
+  $('bPlay').onclick = () => (ST[cur].type === 'library' && curM ? openMoment(curM) : playClip(ST[cur]));
+  $('bBack').onclick = () => libGrid();
   $('bAns').onclick = () => {
     const s = ST[cur];
     if (s.type === 'drag') return checkDrag(s);
@@ -216,10 +222,140 @@
   };
   $('bReset').onclick = () => { const s = ST[cur]; if (s.type === 'drag') { gl.innerHTML = ''; img1.classList.remove('show'); showPins(s.pins, null, s.given); buildTokens(s); } else startLevel(lvl); };
   $('bNext').onclick = () => {
+    if (ST[cur].type === 'library' && curM) return nextMoment();
     if (ST[cur].type === 'lab' && lvl < LEVELS.length - 1) { startLevel(lvl + 1); return; }
     go(Math.min(cur + 1, ST.length - 1));
   };
   $('fs').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); };
+
+  // ============ MOMENTS LIBRARY (12 real moments, players read from their shirts) ============
+  const MOM = window.MOMENTS || [];
+  const seen = new Set(JSON.parse(localStorage.getItem('tri_seen') || '[]'));
+  let libFilter = 'all', curM = null;
+  const mImg = (M) => `media/lib/m${M.id}.jpg`;
+  const who = (L) => L.nm ? `${L.nm} (${L.n})` : 'החבר המסומן';
+  const libList = () => MOM.filter((M) => libFilter === 'all' || (libFilter === 'good' ? M.good : libFilter === 'bad' ? !M.good : String(M.gk) === libFilter));
+  function stageClear() {
+    vid.pause(); vid.onended = null; vid.style.display = 'none';
+    img0.classList.remove('show'); img1.classList.remove('show'); clearPins(); gl.innerHTML = '';
+    $('verdict').className = 'verdict'; $('live').style.display = 'none'; $('quiz').className = 'quiz layer';
+  }
+  function libGrid() {
+    stageClear(); curM = null; $('bBack').hidden = true; $('bPlay').hidden = true; $('bNext').textContent = 'הבא ←';
+    const s = ST[cur]; $('title').textContent = s.title; $('q').textContent = s.q;
+    const F = [['all', 'הכל'], ['good', '✓ משולש טוב'], ['bad', '✗ נשבר'], ['2', 'גדנ"א ת"א'], ['28', 'מזכרת בתיה']];
+    const el = $('libx');
+    el.innerHTML = `<div class="lhead"><div class="chips">${F.map(([k, t]) => `<button class="chip${k === libFilter ? ' on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
+      <div class="lcount"><div class="lring" style="--p:${seen.size / MOM.length}"></div><span><b>${seen.size}</b>/${MOM.length}<small>נפתרו</small></span></div></div>
+      <div class="lgrid">${libList().map((M, i) => `<button class="mcard${seen.has(M.id) ? ' seen' : ''}" data-id="${M.id}" style="--d:${i * 40}ms">
+        <img src="media/lib/m${M.id}_t.jpg" alt="" loading="lazy"><i class="mplay">▶</i>
+        <span class="mv ${seen.has(M.id) ? (M.good ? 'g' : 'b') : ''}">${seen.has(M.id) ? (M.good ? '✓ משולש' : '✗ נשבר') : '?'}</span>
+        <span class="minfo"><b>${M.game}</b><small>מחצית ${M.half} · דקה ${M.min}</small></span></button>`).join('')}</div>`;
+    el.classList.add('show');
+    el.querySelectorAll('.chip').forEach((b) => b.onclick = () => { libFilter = b.dataset.f; libGrid(); });
+    el.querySelectorAll('.mcard').forEach((b) => b.onclick = () => openMoment(MOM.find((M) => M.id === +b.dataset.id)));
+  }
+  function openMoment(M) {
+    curM = M; $('libx').classList.remove('show'); stageClear();
+    $('title').textContent = `${M.game} · מחצית ${M.half}, דקה ${M.min}`; $('q').textContent = 'צפו בקטע. בסוף הוא נעצר – ואז אתם מחליטים.';
+    $('note').innerHTML = 'מסתכלים על <b>מי שמחזיק בכדור</b>: יש לו שני חברים פתוחים, בזווית?';
+    $('bBack').hidden = false; $('bPlay').hidden = false; $('bNext').textContent = 'הרגע הבא ←';
+    vid.style.display = 'block'; vid.src = `media/lib/m${M.id}.mp4`; $('live').style.display = 'block';
+    vid.onended = () => momentFreeze(M); vid.play().catch(() => momentFreeze(M));
+  }
+  function momentFreeze(M) {
+    if (curM !== M) return;
+    img0.src = mImg(M); img0.classList.add('show'); drawMoment(M, 'q');
+    if (seen.has(M.id)) return setTimeout(() => revealMoment(M), 400);
+    setTimeout(() => askMoment(M), 550);
+  }
+  function askMoment(M) {
+    const el = $('quiz');
+    el.innerHTML = `<div class="qq"><small>עצרו! ${who(M.car)} עם הכדור</small>יש לו משולש?</div><div class="opts"><button class="opt" data-v="1">✓ יש משולש</button><button class="opt" data-v="0">✗ המשולש נשבר</button></div><div class="fb" id="fb"></div>`;
+    el.classList.add('show');
+    el.querySelectorAll('.opt').forEach((b) => b.onclick = () => {
+      if (el.dataset.lock === '1') return; el.dataset.lock = '1';
+      const ok = (+b.dataset.v === 1) === M.good;
+      b.classList.add(ok ? 'right' : 'wrong');
+      $('fb').className = 'fb' + (ok ? ' good' : ''); $('fb').textContent = ok ? 'נכון! בואו נראה למה' : 'לא בדיוק – תסתכלו על הקווים';
+      if (ok && !seen.has(M.id)) { addStar(1, [50, 70]); burst(50, 78); }
+      seen.add(M.id); localStorage.setItem('tri_seen', JSON.stringify([...seen]));
+      if (seen.size === MOM.length) markDone(cur);
+      setTimeout(() => { el.classList.remove('show'); el.dataset.lock = ''; revealMoment(M); }, 1150);
+    });
+  }
+  function revealMoment(M) {
+    if (curM !== M && !BZ.on) return;
+    drawMoment(M, 'all'); stamp(M.good);
+    $('note').innerHTML = (M.why ? `<b>${M.why}.</b> ` : '<b>משולש!</b> ') + M.text;
+    if (!BZ.on) $('q').textContent = M.good ? 'ככה נראה משולש טוב' : 'איפה המשולש נשבר?';
+  }
+  function stamp(good) { const v = $('verdict'); v.innerHTML = `<b>${good ? '✓ משולש' : '✗ נשבר'}</b>`; v.className = 'verdict ' + (good ? 'g' : 'b'); void v.offsetWidth; v.classList.add('show'); }
+  function drawMoment(M, mode) {
+    const c = M.car.f, ms = M.mates;
+    const ring = (p, cls) => `<ellipse class="${cls}" cx="${p[0]}" cy="${p[1]}" rx="38" ry="13"/>`;
+    let h = '';
+    if (mode === 'all') {
+      if (M.good) h += `<polygon class="mtri" points="${[c, ...ms.map((q) => q.f)].map((p) => p.join(',')).join(' ')}"/>`;
+      ms.forEach((q, i) => {
+        const L = Math.round(Math.hypot(q.f[0] - c[0], q.f[1] - c[1]));
+        h += `<line class="lane ${q.open ? 'ok' : 'no'}" x1="${c[0]}" y1="${c[1]}" x2="${q.f[0]}" y2="${q.f[1]}" style="stroke-dasharray:${L};stroke-dashoffset:${L};animation-delay:${180 + i * 260}ms"/>`;
+        if (!q.open) { const mx = (c[0] + q.f[0]) / 2, my = (c[1] + q.f[1]) / 2; h += `<g class="xm" style="animation-delay:${750 + i * 260}ms;transform-origin:${mx}px ${my}px"><circle cx="${mx}" cy="${my}" r="19"/><path d="M${mx - 8},${my - 8}L${mx + 8},${my + 8}M${mx + 8},${my - 8}L${mx - 8},${my + 8}"/></g>`; }
+        h += ring(q.f, 'mring');
+      });
+    }
+    h += ring(c, 'cring') + ring(c, 'cring2');
+    gl.innerHTML = h;
+    const pin = (L, p, cls) => `<div class="pin ${cls}${L.n === '?' ? ' unk' : ''}" style="${pct(p[0], p[1] - 10)}"><b>${L.n}${L.nm ? `<small>${L.nm}</small>` : ''}</b></div>`;
+    pins.innerHTML = pin(M.car, M.car.h, 'carrier') + (mode === 'all' ? ms.map((q) => pin(q, q.h, '')).join('') : '');
+    [...pins.children].forEach((p, i) => setTimeout(() => p.classList.add('show'), 120 + i * 170));
+  }
+  function nextMoment() { const L = libList(); const i = L.indexOf(curM); openMoment(L[(i + 1) % L.length]); }
+
+  // ============ QUICK CHALLENGE ============
+  const BZ = { on: false, timer: null, q: [], i: 0, score: 0, streak: 0, miss: [], best: +(localStorage.getItem('tri_best') || 0) };
+  function blitzIntro() {
+    stageClear(); BZ.on = false; $('bBack').hidden = true; $('bPlay').hidden = true;
+    const el = $('libx');
+    el.innerHTML = `<div class="bz-start"><div class="bz-bolt">⚡</div><h3>משולש או נשבר?</h3><p>8 רגעים אמיתיים מהמשחקים שלנו, בסדר אקראי.<br>לכל רגע <b>7 שניות</b>. רצף תשובות נכונות = 🔥</p><div class="bz-best">השיא שלכם: <b>${BZ.best}</b>/8</div><button class="bz-go" id="bzgo">מתחילים ▶</button></div>`;
+    el.classList.add('show'); $('bzgo').onclick = blitzStart;
+  }
+  function blitzStart() { BZ.q = [...MOM].sort(() => Math.random() - 0.5).slice(0, 8); BZ.i = 0; BZ.score = 0; BZ.streak = 0; BZ.miss = []; BZ.on = true; $('libx').classList.remove('show'); blitzQ(); }
+  function blitzQ() {
+    stageClear(); const M = BZ.q[BZ.i]; curM = null;
+    img0.src = mImg(M); img0.classList.add('show'); drawMoment(M, 'q');
+    $('q').textContent = `${M.game} · דקה ${M.min}`; $('note').innerHTML = `${who(M.car)} עם הכדור. <b>יש לו 2 חברים פתוחים בזווית?</b>`;
+    const el = $('quiz');
+    el.innerHTML = `<div class="bzhud"><span class="bzn">${BZ.i + 1}<small>/8</small></span><span class="bzs">★ ${BZ.score}</span>${BZ.streak > 1 ? `<span class="bzst">🔥 ${BZ.streak} ברצף</span>` : ''}</div><div class="bzt"><i></i></div><div class="opts"><button class="opt" data-v="1">✓ משולש</button><button class="opt" data-v="0">✗ נשבר</button></div><div class="fb" id="fb"></div>`;
+    el.className = 'quiz layer bz show';
+    let answered = false;
+    const ans = (v) => {
+      if (answered || !BZ.on) return; answered = true; clearTimeout(BZ.timer);
+      const ok = v !== null && (v === 1) === M.good;
+      el.querySelector('.bzt').classList.add('stop');
+      el.querySelectorAll('.opt').forEach((b) => { b.disabled = true; if (+b.dataset.v === (M.good ? 1 : 0)) b.classList.add('right'); else if (v !== null && +b.dataset.v === v) b.classList.add('wrong'); });
+      if (ok) { BZ.score++; BZ.streak++; burst(50, 70); } else { BZ.streak = 0; BZ.miss.push(M); }
+      $('fb').className = 'fb' + (ok ? ' good' : ''); $('fb').textContent = v === null ? 'נגמר הזמן!' : ok ? (BZ.streak > 2 ? `🔥 ${BZ.streak} ברצף!` : 'נכון!') : 'לא הפעם';
+      revealMoment(M);
+      BZ.timer = setTimeout(() => { BZ.i++; BZ.i < BZ.q.length ? blitzQ() : blitzEnd(); }, 3200);
+    };
+    el.querySelectorAll('.opt').forEach((b) => b.onclick = () => ans(+b.dataset.v));
+    BZ.timer = setTimeout(() => ans(null), 7000);
+  }
+  function blitzEnd() {
+    stageClear(); BZ.on = false; $('q').textContent = ST[cur].q;
+    const s = BZ.score, earn = s === 8 ? 3 : s >= 6 ? 2 : s >= 4 ? 1 : 0, rec = s > BZ.best;
+    if (rec) { BZ.best = s; localStorage.setItem('tri_best', s); }
+    if (earn) addStar(earn, [50, 40]); if (s >= 6) { burst(35, 45); burst(65, 45); } markDone(cur);
+    const el = $('libx');
+    el.innerHTML = `<div class="bz-start end"><div class="bz-score"><b>${s}</b><small>/8</small></div><h3>${s === 8 ? 'מושלם! עין של מאמן' : s >= 6 ? 'מצוין! אתם רואים משולשים' : s >= 4 ? 'לא רע – עוד סיבוב?' : 'בואו ננסה שוב'}</h3>
+      ${rec ? '<div class="bz-rec">🏆 שיא חדש!</div>' : `<div class="bz-best">השיא: <b>${BZ.best}</b>/8</div>`}
+      ${BZ.miss.length ? `<p>רגעים שכדאי לראות שוב בספרייה:</p><div class="bz-miss">${BZ.miss.map((M) => `<button data-id="${M.id}"><img src="media/lib/m${M.id}_t.jpg" alt=""><span>${M.game} · ${M.min}′</span></button>`).join('')}</div>` : ''}
+      <button class="bz-go" id="bzgo">עוד סיבוב ▶</button></div>`;
+    el.classList.add('show'); $('bzgo').onclick = blitzStart;
+    el.querySelectorAll('.bz-miss button').forEach((b) => b.onclick = () => { const i = ST.findIndex((x) => x.type === 'library'); go(i); openMoment(MOM.find((M) => M.id === +b.dataset.id)); });
+    $('note').innerHTML = `<b>${s} מתוך 8.</b> ${earn ? `הרווחתם ${earn}★.` : ''} משולש טוב = 2 חברים פתוחים, בזווית, לא רחוק מדי.`;
+  }
 
   // ============ TRIANGLE LAB ============
   let L = null;
