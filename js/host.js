@@ -444,7 +444,7 @@
   // taps on our real frame: right = close to a teammate of the asked kind
   // fix = the teammate who should move (the one the coach's fix arrow starts from)
   const fixMate = (M) => (M.fix_to ? M.mates.find((m) => m.role !== 'open') || null : null);
-  const isWant = (q, m) => (q.want === 'hide' ? m.role === 'shadow' || m.role === 'line' : q.want === 'fix' ? m === fixMate(MOMENTS[q.m]) : m.role === 'open');
+  const isWant = (q, m) => (q.want === 'hide' ? m.role === 'shadow' || m.role === 'line' : q.want === 'fix' ? m.role !== 'open' : m.role === 'open');
   function filmTapOk(q, M, p) {
     let best = null, bd = 1e9;
     M.mates.forEach((m) => { const d = Math.hypot((m.x - p[0]) * 16 / 9, m.y - p[1]); if (d < bd) { bd = d; best = m; } });
