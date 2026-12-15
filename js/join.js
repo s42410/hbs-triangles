@@ -1,19 +1,22 @@
 /* Phone: join with a name and shirt number. If they match a player of the squad, his card (photo, name,
-   position) opens on this phone only, and goes to the projector. Then everyone answers on his own phone. */
+   position) opens on this phone only, and goes to the projector. Then everyone answers on his own phone.
+   The projector is the boss: it sends this phone its screen every 2 s (with a screen id), and confirms every answer. */
 (() => {
   const $ = (s) => document.querySelector(s);
   const scr = $('#screen'), SH = ['tri', 'dia', 'cir', 'sq'];
   const qs = new URLSearchParams(location.search);
   const me = JSON.parse(localStorage.getItem('tri_me') || '{}');
   if (!me.pid) { me.pid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('tri_me', JSON.stringify(me)); }
-  let g = null, last = null, myQ = null, card = null;
+  let g = null, last = null, sid = '', card = null, cardKey = null, pending = null, team = null;
   const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
   const save = () => localStorage.setItem('tri_me', JSON.stringify(me));
+  const TEAM = { r: 'האדומים', w: 'הלבנים' };
 
   // ---------- the player's card: locked with shirt number + one of his names (same rule as players_private/lock.mjs) ----------
   const FIN = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
   const canon = (w) => [...w].filter((c) => c >= 'א' && c <= 'ת').map((c) => FIN[c] || c).filter((c) => c !== 'ו' && c !== 'י').join('');
   const ub = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+  const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u)));
   async function unlock(num, name) {
     try {
       const r = await fetch(`p/${+num}.json`, { cache: 'force-cache' }); if (!r.ok) return null;
@@ -26,7 +29,8 @@
           try {
             const raw = await S.decrypt({ name: 'AES-GCM', iv: ub(kk.iv) }, k, ub(kk.ct));
             const ck = await S.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-            return JSON.parse(new TextDecoder().decode(await S.decrypt({ name: 'AES-GCM', iv: ub(f.iv) }, ck, ub(f.data))));
+            const c = JSON.parse(new TextDecoder().decode(await S.decrypt({ name: 'AES-GCM', iv: ub(f.iv) }, ck, ub(f.data))));
+            return { card: c, key: b64(raw) };
           } catch (e) { /* not this one */ }
         }
       }
@@ -34,7 +38,7 @@
     return null;
   }
 
-  function joinForm() {
+  function joinForm(err) {
     scr.className = 'ph-join';
     scr.innerHTML = `<h1>נכנסים לשיעור</h1>
       <label>קוד מהמסך<input id="c" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"></label>
@@ -42,6 +46,7 @@
       <label>מספר חולצה<input id="u" inputmode="numeric" maxlength="2" placeholder="10"></label>
       <button id="go" class="big">יאללה ←</button><p class="err" id="err"></p>`;
     $('#c').value = qs.get('c') || me.code || ''; $('#n').value = me.name || ''; $('#u').value = me.num || '';
+    if (err) $('#err').textContent = err;
     if (!$('#c').value) $('#c').focus(); else if (!$('#n').value) $('#n').focus();
     $('#go').onclick = async () => {
       const code = $('#c').value.replace(/\D/g, ''), name = $('#n').value.trim(), num = $('#u').value.replace(/\D/g, '');
@@ -54,22 +59,21 @@
     };
   }
 
-  // "scanning…" while the card opens
   async function identify() {
     scr.className = 'ph-scan';
     scr.innerHTML = `<div class="scanbox"><i></i></div><h2>מזהה שחקן…</h2><p></p>`;
     scr.querySelector('p').textContent = `#${me.num} · ${me.name}`;
-    const [c] = await Promise.all([unlock(me.num, me.name), new Promise((r) => setTimeout(r, 1400))]);
-    card = c;
-    if (card) vib([30, 50, 30]);
+    const [u] = await Promise.all([unlock(me.num, me.name), new Promise((r) => setTimeout(r, 1400))]);
+    if (u) { card = u.card; cardKey = u.key; vib([30, 50, 30]); }
   }
 
-  // the home screen on the phone: my character, until the coach starts
+  // home screen on the phone: my character (or my shirt), until the coach starts
   function home(h) {
     scr.className = 'ph-home' + (card ? '' : ' nocard');
     scr.innerHTML = card
-      ? `<div class="hc"><span class="hc-num"></span><img alt=""><div class="hc-txt"><h2></h2><div class="hc-meta"><b></b><span></span></div></div></div><p class="hc-wait"></p>`
-      : `<div class="badge"><b></b></div><h2></h2><p class="hc-wait"></p>`;
+      ? `<div class="hc"><span class="hc-num"></span><img alt=""><div class="hc-txt"><h2></h2><div class="hc-meta"><b></b><span></span></div></div></div>`
+      : `<div class="badge"><b></b></div><h2></h2>`;
+    scr.insertAdjacentHTML('beforeend', `${team ? `<div class="tm tm-${team}">קבוצת ${TEAM[team]}</div>` : ''}<p class="hc-wait"></p>`);
     if (card) {
       scr.querySelector('.hc-num').textContent = card.n; scr.querySelector('img').src = card.img;
       scr.querySelector('h2').textContent = card.name; scr.querySelector('.hc-meta b').textContent = '#' + card.n;
@@ -80,65 +84,160 @@
 
   function start() {
     wait('מתחבר למסך…', 'רגע אחד');
-    g = new NET.Guest(me.code, onMsg, (s, why) => {
+    let tries = 0;
+    g = window.__g = new NET.Guest(me.code, onMsg, (s, why) => {
       $('#dot').className = 'dot ' + (s === 'open' ? 'on' : 'off');
-      if (s === 'open') { g.send({ t: 'join', pid: me.pid, name: me.name, num: me.num }); if (card) g.send({ t: 'card', card }); }
-      if (s === 'error' && why === 'peer-unavailable' && !last) wait('לא מוצא את המסך', 'בדקו את הקוד – ממשיך לנסות…', true);
+      if (s === 'open') { tries = 0; g.send({ t: 'join', pid: me.pid, name: me.name, num: me.num }); if (card) g.send({ t: 'card', n: card.n, key: cardKey }); if (pending) g.send(pending.msg); }
+      if (s === 'error' && why === 'peer-unavailable' && !last && ++tries > 2) wait('לא מוצא את המסך', 'בדקו את הקוד – ממשיך לנסות…', true);
     });
   }
   function wait(h, s, back) {
-    scr.className = 'ph-wait';
+    scr.className = 'ph-wait'; sid = '';
     scr.innerHTML = `<div class="pulse"></div><h2></h2><p></p>${back ? '<button class="ghost" id="bk">שינוי קוד / שם</button>' : ''}`;
     scr.querySelector('h2').textContent = h; scr.querySelector('p').textContent = s;
     if (back) $('#bk').onclick = () => { delete me.code; save(); location.href = location.pathname; };
   }
 
+  // ---------- answers: sent until the projector confirms ----------
+  function answer(q, payload) {
+    pending = { q, msg: { t: 'ans', q, ...payload } };
+    g.send(pending.msg); status('שולח…', 'send');
+    clearInterval(answer.t);
+    answer.t = setInterval(() => { if (!pending) return clearInterval(answer.t); g.send(pending.msg); }, 1500);
+  }
+  function status(text, cls) { const e = $('#st'); if (e) { e.textContent = text; e.className = 'pst ' + cls; } }
+
   function onMsg(m) {
-    last = m;
-    if (m.ph === 'lobby') { if (!scr.className.startsWith('ph-home')) { home(card ? 'אתה על המסך! מחכים שהמאמן יתחיל' : 'אתם בפנים! מחכים שהמאמן יתחיל'); vib(30); } return; }
-    if (m.ph === 'watch') return home('מסתכלים על המסך');
-    if (m.ph === 'ask') return ask(m);
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'ack') {
+      if (pending && pending.q === m.q) { pending = null; clearInterval(answer.t); }
+      if (m.late) status('הזמן נגמר – התשובה לא נספרה', 'late'); else { status('התשובה נקלטה ✓', 'ok'); vib(25); }
+      return;
+    }
+    last = m; if (m.team === 'r' || m.team === 'w') team = m.team;
+    const same = m.sid === sid; sid = m.sid;
+    if (m.ph === 'ask') { if (!same) ask(m); else if (m.mine != null && !scr.classList.contains('locked')) lockFromHost(m); return; }
+    if (same) return;
+    pending = null; clearInterval(answer.t);
+    if (m.ph === 'lobby') { home(card ? 'אתה על המסך! מחכים שהמאמן יתחיל' : 'אתם בפנים! מחכים שהמאמן יתחיל'); vib(30); return; }
+    if (m.ph === 'watch' || m.ph === 'show') return home('מסתכלים על המסך');
     if (m.ph === 'rev') return rev(m);
-    if (m.ph === 'rank') { scr.className = 'ph-rank'; scr.innerHTML = `${card ? '<img class="me-av" alt="">' : ''}<div class="place">מקום <b>${+m.rank || '-'}</b><small> מתוך ${+m.n}</small></div><div class="pts">${+m.score} נקודות</div>`;
+    if (m.ph === 'rank') { scr.className = 'ph-rank'; scr.innerHTML = `${card ? '<img class="me-av" alt="">' : ''}<div class="place">מקום <b>${+m.rank || '-'}</b><small> מתוך ${+m.n}</small></div><div class="pts">${+m.score} נקודות</div>${team ? `<div class="tm tm-${team}">קבוצת ${TEAM[team]}</div>` : ''}`;
       if (card) scr.querySelector('.me-av').src = card.img; }
   }
+  // the projector already has my answer (e.g. after reconnecting): show it as sent
+  function lockFromHost(m) { scr.classList.add('locked'); if (Array.isArray(m.mine) || typeof m.mine === 'object') status('התשובה נקלטה ✓', 'ok'); else { $('#pa')?.children[m.mine]?.classList.add('sel'); status('התשובה נקלטה ✓', 'ok'); } }
+
   function ask(m) {
-    if (myQ === m.q && scr.className.includes('ph-ask')) return;
-    myQ = m.q;
-    scr.className = 'ph-ask' + (m.kind === 'tap' ? ' tap' : '');
-    scr.innerHTML = `<div class="pq"><span>שאלה ${+m.q}/${+m.n}</span><h2></h2></div><div class="mini" id="mini"></div><div class="pans" id="pa"></div><div class="tbar"><i id="tb"></i></div>`;
+    pending = null; clearInterval(answer.t);
+    scr.className = 'ph-ask k-' + m.kind + (m.mode ? ' m-' + m.mode : '');
+    scr.innerHTML = `<div class="pq"><span>שאלה ${+m.q}/${+m.n}</span><h2></h2></div>${m.img ? '<div class="mini still"><div class="zw"><img alt=""></div></div>' : '<div class="mini" id="mini"></div>'}
+      <div class="pans" id="pa"></div><p class="pst" id="st"></p><div class="tbar"><i id="tb"></i></div>`;
     scr.querySelector('h2').textContent = m.h;
-    const P = window.SCENES && SCENES[m.sc] ? new Pitch($('#mini')) : null;
-    if (P) P.show(SCENES[m.sc], 'plain', { pad: m.kind === 'tap' ? 9 : 3 });
-    if (m.kind === 'tap' && P) tapAsk(m, P);
+    if (m.img) { scr.querySelector('.still img').src = m.img;
+      const zw = scr.querySelector('.zw');
+      if (m.zoom) { zw.style.transformOrigin = `${100 * +m.zoom.ox}% ${100 * +m.zoom.oy}%`; zw.style.transform = `scale(${+m.zoom.z})`; }
+      if (Array.isArray(m.car)) { const r = document.createElement('i'); r.className = 'carring'; r.style.left = (100 * +m.car[0]) + '%'; r.style.top = (100 * +m.car[1]) + '%'; zw.appendChild(r); } }
+    const P = !m.img && window.SCENES && SCENES[m.sc] ? new Pitch($('#mini')) : null;
+    if (P) P.show(SCENES[m.sc], 'plain', { pad: m.kind === 'tap' || m.kind === 'drag' ? 9 : m.kind === 'pick' ? 6 : 3 });
+    if (m.kind === 'film' && m.mode === 'pick') imgPick(m);
+    else if (m.kind === 'pick' && P) pickAsk(m, P);
+    else if (m.kind === 'tap' && P) tapAsk(m, P);
+    else if (m.kind === 'drag' && P) dragAsk(m, P);
     else m.opts.forEach((o, k) => { const b = document.createElement('button'); b.className = 'pa ' + SH[k]; b.innerHTML = '<i class="sh"></i><span></span>'; b.querySelector('span').textContent = o;
-      b.onclick = () => { if (scr.querySelector('.pa.sel')) return; b.classList.add('sel'); scr.classList.add('locked'); vib(25); g.send({ t: 'ans', o: k }); };
+      b.onclick = () => { if (scr.classList.contains('locked')) return; b.classList.add('sel'); scr.classList.add('locked'); vib(15); answer(m.q, { o: k }); };
       $('#pa').appendChild(b); });
-    if (m.mine != null && m.kind !== 'tap') { $('#pa').children[m.mine]?.classList.add('sel'); scr.classList.add('locked'); }
-    const tb = $('#tb'), T = Math.max(0, m.left); tb.style.transition = 'none'; tb.style.width = (100 * T / 20000) + '%';
+    if (m.mine != null) lockFromHost(m);
+    const tb = $('#tb'), T = Math.max(0, m.left); tb.style.transition = 'none'; tb.style.width = (100 * T / (m.total || 20000)) + '%';
     requestAnimationFrame(() => requestAnimationFrame(() => { tb.style.transition = `width ${T}ms linear`; tb.style.width = '0%'; }));
   }
+  const svgPt = (svg, e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [+q.x.toFixed(1), +q.y.toFixed(1)]; };
+
   // tap station: touch the pitch where the player should stand, then confirm
   function tapAsk(m, P) {
-    const svg = P.svg, NS = 'http://www.w3.org/2000/svg';
+    const NS = 'http://www.w3.org/2000/svg';
     const mk = document.createElementNS(NS, 'g'); mk.setAttribute('class', 'pl mate mark'); mk.style.display = 'none';
     mk.innerHTML = `<circle class="body" r="1.15"/><text class="num" y=".42">${+m.mover || ''}</text>`; P.top.appendChild(mk);
     const btn = document.createElement('button'); btn.className = 'big tapgo'; btn.disabled = true; btn.textContent = 'לוחצים על המגרש';
     $('#pa').appendChild(btn);
-    let at = Array.isArray(m.mine) ? m.mine : null;
-    const put = (p) => { at = p; mk.style.display = ''; mk.style.transform = `translate(${p[0]}px,${p[1]}px)`; btn.disabled = false; btn.textContent = `זה המקום של ${+m.mover} ✓`; };
-    if (at) { put(at); btn.disabled = true; btn.textContent = 'נשלח ✓'; scr.classList.add('locked'); return; }
-    svg.addEventListener('pointerdown', (e) => {
+    let at = null;
+    P.svg.addEventListener('pointerdown', (e) => {
       if (scr.classList.contains('locked')) return;
-      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-      const q = pt.matrixTransform(svg.getScreenCTM().inverse()); put([+q.x.toFixed(1), +q.y.toFixed(1)]); vib(10);
+      at = svgPt(P.svg, e); mk.style.display = ''; mk.style.transform = `translate(${at[0]}px,${at[1]}px)`;
+      btn.disabled = false; btn.textContent = `זה המקום של ${+m.mover} ✓`; vib(8);
     });
-    btn.onclick = () => { if (!at || scr.classList.contains('locked')) return; scr.classList.add('locked'); btn.disabled = true; btn.textContent = 'נשלח ✓'; vib(25); g.send({ t: 'ans', x: at[0], y: at[1] }); };
+    btn.onclick = () => { if (!at || scr.classList.contains('locked')) return; scr.classList.add('locked'); btn.disabled = true; btn.textContent = 'נשלח'; answer(m.q, { x: at[0], y: at[1] }); };
   }
+
+  // tap the player on the pitch: the nearest one lights up, then confirm
+  function pickAsk(m, P) {
+    const btn = document.createElement('button'); btn.className = 'big tapgo'; btn.disabled = true; btn.textContent = 'נוגעים בשחקן';
+    $('#pa').appendChild(btn);
+    const s = SCENES[m.sc], all = [...s.mates.map((x) => ['m' + x.n, x.p]), ...s.opp.map((o, i) => ['o' + i, o])];
+    let at = null;
+    P.svg.addEventListener('pointerdown', (e) => {
+      if (scr.classList.contains('locked')) return;
+      const p = svgPt(P.svg, e); let k = null, bd = 4;
+      all.forEach(([key, q]) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; k = [key, q]; } });
+      if (!k) return;
+      Object.values(P.nodes).forEach((n) => n.classList.remove('picked')); P.nodes[k[0]].classList.add('picked');
+      at = k[1]; btn.disabled = false; btn.textContent = 'זה הוא ✓'; vib(8);
+    });
+    btn.onclick = () => { if (!at || scr.classList.contains('locked')) return; scr.classList.add('locked'); btn.disabled = true; btn.textContent = 'נשלח'; answer(m.q, { x: at[0], y: at[1] }); };
+  }
+  // tap the player on the real frame from our game
+  function imgPick(m) {
+    const box = scr.querySelector('.still'), zw = box.querySelector('.zw'); box.classList.add('pickable');
+    const ring = document.createElement('i'); ring.className = 'tapring'; ring.hidden = true; zw.appendChild(ring);
+    const btn = document.createElement('button'); btn.className = 'big tapgo'; btn.disabled = true; btn.textContent = 'נוגעים בשחקן בתמונה';
+    $('#pa').appendChild(btn);
+    let at = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (scr.classList.contains('locked')) return;
+      const r = zw.getBoundingClientRect(); at = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+      ring.hidden = false; ring.style.left = (at[0] * 100) + '%'; ring.style.top = (at[1] * 100) + '%';
+      btn.disabled = false; btn.textContent = 'זה הוא ✓'; vib(8);
+    });
+    btn.onclick = () => { if (!at || scr.classList.contains('locked')) return; scr.classList.add('locked'); btn.disabled = true; btn.textContent = 'נשלח'; answer(m.q, { x: +at[0].toFixed(4), y: +at[1].toFixed(4) }); };
+  }
+  // drag station: move your teammates with a finger; the phone shows live when it becomes a triangle
+  function dragAsk(m, P) {
+    const s = SCENES[m.sc], pos = {}; s.mates.forEach((x) => (pos[x.n] = x.p.slice()));
+    const movable = s.drag || s.mates.map((x) => x.n);
+    const cur = () => ({ car: s.car, opp: s.opp, mates: s.mates.map((x) => ({ n: x.n, p: pos[x.n] })) });
+    const btn = document.createElement('button'); btn.className = 'big tapgo'; btn.textContent = 'גוררים את השחקנים המהבהבים';
+    btn.disabled = true; $('#pa').appendChild(btn);
+    const flag = document.createElement('div'); flag.className = 'dflag'; $('#mini').appendChild(flag);
+    movable.forEach((n) => P.nodes['m' + n]?.classList.add('drag'));
+    const redraw = () => {
+      const j = P.show(cur(), 'answer', { pad: 9, frameScene: { car: s.car, opp: s.opp, mates: s.mates }, keepGhost: true });
+      movable.forEach((n) => P.nodes['m' + n]?.classList.add('drag'));
+      flag.textContent = j && j.tri ? 'יש משולש! ✓' : j ? (TRI.WHY[j.why] || '') : '';
+      flag.className = 'dflag ' + (j && j.tri ? 'ok' : 'no');
+      btn.disabled = false; btn.textContent = 'שולחים ✓';
+    };
+    let hold = null;
+    P.svg.addEventListener('pointerdown', (e) => {
+      if (scr.classList.contains('locked')) return;
+      const p = svgPt(P.svg, e); let best = null, bd = 4;
+      movable.forEach((n) => { const d = Math.hypot(pos[n][0] - p[0], pos[n][1] - p[1]); if (d < bd) { bd = d; best = n; } });
+      if (best == null) return; hold = best; P.svg.setPointerCapture(e.pointerId); vib(8);
+      P.nodes['m' + hold]?.classList.add('held');
+    });
+    P.svg.addEventListener('pointermove', (e) => {
+      if (hold == null) return; const p = svgPt(P.svg, e);
+      pos[hold] = [Math.max(1, Math.min(59, p[0])), Math.max(1, Math.min(39, p[1]))];
+      const node = P.nodes['m' + hold]; if (node) { node.style.transition = 'none'; node.style.transform = `translate(${pos[hold][0]}px,${pos[hold][1]}px)`; }
+    });
+    const up = () => { if (hold == null) return; const node = P.nodes['m' + hold]; if (node) { node.style.transition = ''; node.classList.remove('held'); } hold = null; redraw(); };
+    P.svg.addEventListener('pointerup', up); P.svg.addEventListener('pointercancel', up);
+    btn.onclick = () => { if (scr.classList.contains('locked')) return; scr.classList.add('locked'); btn.disabled = true; btn.textContent = 'נשלח'; answer(m.q, { mates: movable.map((n) => ({ n, p: pos[n] })) }); };
+  }
+
   function rev(m) {
     scr.className = 'ph-rev ' + (m.ok === true ? 'ok' : m.ok === false ? 'no' : 'none');
     scr.innerHTML = `<div class="big-ic">${m.ok === true ? '✓' : m.ok === false ? '✕' : '…'}</div><h2>${m.ok === true ? 'נכון!' : m.ok === false ? 'לא הפעם' : 'לא ענית'}</h2>
-      ${m.ok ? `<div class="gain" dir="ltr">+${+m.pts}</div>` : ''}<p class="rt"></p><div class="me">מקום ${+m.rank} · ${+m.score} נקודות</div>`;
+      ${m.ok ? `<div class="gain" dir="ltr">+${+m.pts}</div>` : ''}<p class="rt"></p><div class="me">מקום ${+m.rank} · ${+m.score} נקודות</div>${team ? `<div class="tm tm-${team}">קבוצת ${TEAM[team]}</div>` : ''}`;
     scr.querySelector('.rt').textContent = m.right;
     vib(m.ok ? [40, 60, 40] : 120);
   }

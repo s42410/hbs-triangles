@@ -5,7 +5,7 @@
   const SH = ['tri', 'dia', 'cir', 'sq'];             // answer shapes, same on the phones
   const QTIME = 20000;
   const view = $('#view');
-  const st = { i: 0, step: 0, phase: '', players: new Map(), byConn: new Map(), q: null, qNo: 0 };
+  const st = { sess: Math.random().toString(36).slice(2, 7), i: 0, step: 0, phase: '', players: new Map(), byConn: new Map(), q: null, qNo: 0 };
   const QN = L.filter((x) => x.t === 'q').length;
 
   // ---------- fit the 1920x1080 stage to any screen ----------
@@ -29,23 +29,30 @@
     if (d.t === 'join') {
       const pid = String(d.pid || cid).slice(0, 40), name = String(d.name || '').trim().slice(0, 14) || 'שחקן', num = String(d.num || '').replace(/\D/g, '').slice(0, 2);
       let p = st.players.get(pid);
-      if (!p) { p = { pid, name, num, score: 0, streak: 0, ans: {} }; st.players.set(pid, p); SND.join(); if (st.phase === 'lobby') placeChar(p); }
+      if (!p) { const nr = [...st.players.values()].filter((x) => x.team === 'r').length;
+        p = { pid, name, num, score: 0, streak: 0, ans: {}, team: nr <= st.players.size - nr ? 'r' : 'w' }; st.players.set(pid, p); SND.join(); if (st.phase === 'lobby') placeChar(p); }
       else { p.name = name; p.num = num; }
       p.cid = cid; st.byConn.set(cid, pid); updateCount(); sync(pid);
     }
     if (d.t === 'card') {
-      const p = st.players.get(st.byConn.get(cid)), c = d.card;
-      if (!p || !c || typeof c.img !== 'string' || !c.img.startsWith('data:image/webp;base64,') || c.img.length > 400000) return;
-      const had = !!p.card;
-      p.card = { n: String(c.n).replace(/\D/g, '').slice(0, 2), name: String(c.name || '').slice(0, 30), pos: String(c.pos || '').slice(0, 20), img: c.img };
-      p.name = p.card.name; p.num = p.card.n;
-      if (!had && st.phase === 'lobby') queueReveal(p); else placeChar(p);
+      const p = st.players.get(st.byConn.get(cid)); if (!p || p.card || p.cardLoading) return;
+      p.cardLoading = true;
+      openCard(d.n, d.key).then((c) => {
+        p.cardLoading = false; if (!c) return;
+        p.card = { n: String(c.n), name: String(c.name || '').slice(0, 30), pos: String(c.pos || '').slice(0, 20), img: c.img };
+        p.name = p.card.name; p.num = p.card.n;
+        if (st.phase === 'lobby') queueReveal(p); else placeChar(p);
+      });
     }
-    if (d.t === 'ans' && st.phase === 'ask' && st.q) {
-      const p = st.players.get(st.byConn.get(cid)); if (!p || p.ans[st.qNo] != null) return;
+    if (d.t === 'ans') {
+      const p = st.players.get(st.byConn.get(cid)); if (!p) return;
+      const ack = (extra) => net.send(cid, { t: 'ack', q: d.q, ...extra });
+      if (d.q !== st.qNo || !st.q || p.ans[st.qNo] != null || st.phase !== 'ask') return ack({ late: st.phase !== 'ask' && p.ans[d.q] == null });
       const left = Math.max(0, st.deadline - Date.now());
-      if (st.q.kind === 'tap') { const x = +d.x, y = +d.y; if (!isFinite(x) || !isFinite(y)) return; p.ans[st.qNo] = { p: [x, y], left }; }
+      if ((st.q.kind === 'tap' || st.q.kind === 'pick' || (st.q.kind === 'film' && st.q.mode === 'pick'))) { const x = +d.x, y = +d.y; if (!isFinite(x) || !isFinite(y)) return; p.ans[st.qNo] = { p: [x, y], left }; }
+      else if (st.q.kind === 'drag') { if (!Array.isArray(d.mates)) return; p.ans[st.qNo] = { mates: d.mates.slice(0, 3).map((m) => ({ n: String(m.n).slice(0, 3), p: [+m.p[0] || 0, +m.p[1] || 0] })), left }; }
       else p.ans[st.qNo] = { o: +d.o, left };
+      ack({});
       updateAnswered();
       if ([...st.players.values()].every((x) => x.ans[st.qNo] != null)) setTimeout(reveal, 600);
       sync(p.pid);
@@ -59,13 +66,38 @@
       if (!p.cid) return; const s = L[st.i]; let m;
       const rank = ranked().findIndex((x) => x === p) + 1;
       if (st.phase === 'lobby') m = { ph: 'lobby' };
-      else if (st.phase === 'ask') m = { ph: 'ask', q: st.qNo, n: QN, h: st.q.h, opts: st.q.opts, sc: st.q.sc, kind: st.q.kind, mover: SCENES[st.q.sc].mover, left: st.deadline - Date.now(), mine: p.ans[st.qNo] ? (p.ans[st.qNo].p || p.ans[st.qNo].o) : null };
-      else if (st.phase === 'rev') { const a = p.ans[st.qNo]; m = { ph: 'rev', q: st.qNo, ok: a ? a.ok : null, pts: a ? a.pts : 0, right: st.q.kind === 'tap' ? (a ? (a.ok ? 'מהמקום שלך יש משולש' : 'מהמקום שלך: ' + a.why) : 'הירוק על המסך – שם יש משולש') : 'התשובה: ' + st.q.opts[st.right], score: p.score, rank, n: st.players.size }; }
+      else if (st.phase === 'ask') { const a = p.ans[st.qNo];
+        m = { ph: 'ask', q: st.qNo, n: QN, h: st.q.h, opts: st.q.opts, sc: st.q.sc, kind: st.q.kind, mover: st.q.sc ? SCENES[st.q.sc].mover : null, left: st.deadline - Date.now(), total: st.qtime, mine: a ? (a.p ?? a.mates ?? a.o) : null };
+        m.mode = st.q.mode;
+        if (st.q.kind === 'film') { m.img = MOMENTS[st.q.m].img; m.zoom = zoomOf(MOMENTS[st.q.m]); m.car = [MOMENTS[st.q.m].carrier.x, MOMENTS[st.q.m].carrier.y]; } }
+      else if (st.phase === 'film') m = { ph: 'watch', h: 'מסתכלים על המסך' };
+      else if (st.phase === 'rev') { const a = p.ans[st.qNo]; m = { ph: 'rev', q: st.qNo, ok: a ? a.ok : null, pts: a ? a.pts : 0, right: rightText(a), score: p.score, rank, n: st.players.size }; }
       else if (st.phase === 'rank' || s.t === 'podium') m = { ph: 'rank', score: p.score, rank, n: st.players.size };
       else m = { ph: 'watch', h: s.h || s.kick || 'מסתכלים על המסך' };
+      m.t = 'v'; m.sid = `${st.sess}:${st.i}:${st.phase === 'rank' ? 'rank' : st.phase}:${st.qNo}`; m.team = p.team;
       net.send(p.cid, m);
     };
     if (pid) send(st.players.get(pid)); else st.players.forEach(send);
+  }
+  setInterval(() => sync(), 2000);
+  function rightText(a) {
+    const k = st.q.kind;
+    if (k === 'tap') return a ? (a.ok ? 'מהמקום שלך יש משולש' : 'מהמקום שלך: ' + a.why) : 'הירוק על המסך – שם יש משולש';
+    if (k === 'drag') return a ? (a.ok ? 'בנית משולש!' : 'אצלך: ' + a.why) : 'תסתכלו על המסך – ככה בונים';
+    if (k === 'pick') return a ? (a.ok ? 'מצאת אותו!' : 'זה לא הוא – תסתכל על המסך') : 'תסתכל על המסך';
+    if (k === 'film' && st.q.mode === 'pick') return a ? (a.ok ? 'מצאת אותו!' : 'תסתכל על המסך – הסימונים מראים') : 'תסתכל על המסך';
+    if (k === 'film') return MOMENTS[st.q.m].why;
+    return 'התשובה: ' + st.q.opts[st.right];
+  }
+  // the card file is locked; the phone that opened it sends only the key (small message), the projector opens it here
+  async function openCard(n, key) {
+    try {
+      const ub = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+      const f = await (await fetch(`p/${+n}.json`, { cache: 'force-cache' })).json();
+      const ck = await crypto.subtle.importKey('raw', ub(key), 'AES-GCM', false, ['decrypt']);
+      const c = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub(f.iv) }, ck, ub(f.data))));
+      return c && typeof c.img === 'string' && c.img.startsWith('data:image/webp;base64,') ? c : null;
+    } catch (e) { return null; }
   }
   const ranked = () => [...st.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
@@ -82,6 +114,7 @@
     const s = L[st.i];
     if (s.t === 'idea' && st.step < s.steps.length - 1) { st.step++; return renderIdeaStep(); }
     if (s.t === 'q' && st.phase === 'ask') return reveal();
+    if (s.t === 'q' && st.phase === 'film') { const v = $('#film video'); if (v) { v.pause(); v.onended && v.onended(); } return; }
     if (s.t === 'q' && st.phase === 'rev' && st.players.size) { st.phase = 'rank'; renderRank(); sync(); return; }
     if (st.i === 0) SND.go();
     go(st.i + 1);
@@ -90,7 +123,7 @@
 
   function render() {
     const s = L[st.i]; view.className = 'view v-' + s.t; view.innerHTML = '';
-    ({ lobby: renderLobby, title: renderTitle, idea: renderIdea, q: renderQ, rules: renderRules, move: renderMove, shape: renderShape, podium: renderPodium, mission: renderMission })[s.t](s);
+    ({ lab: renderLab, act: renderAct, lobby: renderLobby, title: renderTitle, idea: renderIdea, q: renderQ, rules: renderRules, move: renderMove, shape: renderShape, podium: renderPodium, mission: renderMission })[s.t](s);
   }
 
   // lobby = the home screen: how to join + the squad, each player appears as his character
@@ -113,6 +146,7 @@
     let f = row.querySelector(`[data-pid="${CSS.escape(p.pid)}"]`);
     if (!f) { f = document.createElement('figure'); f.className = 'ch'; f.dataset.pid = p.pid; row.appendChild(f); }
     f.classList.toggle('nocard', !p.card); f.classList.toggle('hid', !!hidden);
+    f.dataset.team = p.team || "";
     f.innerHTML = `<span class="cnum">${p.card ? p.card.n : p.num || ''}</span>${p.card ? '<img alt="">' : shirt(p.num)}<figcaption><b></b><small></small></figcaption>`;
     if (p.card) f.querySelector('img').src = p.card.img;
     f.querySelector('b').textContent = p.card ? p.card.name.split(' ')[0] : p.name;
@@ -187,42 +221,91 @@
     st.qNo = L.slice(0, st.i + 1).filter((x) => x.t === 'q').length; st.q = s; st.right = answer(s);
     view.innerHTML = `<div class="qtop"><div class="qn">שאלה ${st.qNo}<small>/${QN}</small></div><h2 class="qh">${s.h}</h2>
         <div class="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="tb"/><circle cx="60" cy="60" r="52" class="tf" id="tf"/></svg><b id="tt">20</b></div></div>
-      <div class="qbody"><div class="board"><div class="pwrap" id="pw"></div></div>
-        ${s.kind === 'tap' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
+      <div class="qbody"><div class="board">${s.kind === 'film' ? `<div class="film" id="film"><div class="fzoom"><video muted playsinline preload="auto"></video><img class="fz" alt=""><svg class="fmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div><div class="fbadge"></div><div class="fcap"></div></div>` : '<div class="pwrap" id="pw"></div>'}</div>
+        ${s.kind === 'drag' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="22" cy="60" r="6"/><circle cx="38" cy="44" r="6"/><path d="M22 60 L36 46" class="drg"/></svg>
+          <b>גוררים בטלפון</b><p>מזיזים את ${SCENES[s.sc].drag.join(' ו-')} עד שיש משולש</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'pick' || (s.kind === 'film' && s.mode === 'pick') ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
+          <b>נוגעים בטלפון</b><p>${s.kind === 'pick' ? 'על השחקן הנכון' : 'על השחקן בתמונה מהמשחק'}</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'tap' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
           <b>לוחצים בטלפון</b><p>על המקום שבו ${SCENES[s.sc].mover} צריך לעמוד</p><div class="tapres" id="tapres"></div></div>` : `<div class="opts" id="opts">${s.opts.map((o, k) => `<div class="opt ${SH[k]}" style="--d:${k * 80}ms"><i class="sh"></i><span class="ol">${o}</span><span class="bar"><em></em></span><b class="cnt">0</b></div>`).join('')}</div>`}</div>
       <div class="explain" id="ex"><b></b><span></span></div>
       <div class="answered" id="ans"></div>`;
-    st.pitch = new Pitch($('#pw')); st.pitch.show(SCENES[s.sc], 'plain', { pad: s.kind === 'tap' ? 11 : 5 });
-    if (s.kind === 'tap') st.pitch.caption([SCENES[s.sc].car[0], SCENES[s.sc].car[1] - 2.6], 'הכדור כאן', 'hint');
-    st.deadline = Date.now() + QTIME; st.phase = 'ask'; updateAnswered();
+    if (s.kind === 'film') return playFilm(s);
+    st.pitch = new Pitch($('#pw')); st.pitch.show(SCENES[s.sc], 'plain', { pad: s.kind === 'tap' || s.kind === 'drag' ? 11 : s.kind === 'pick' ? 8 : 5 });
+    if (s.kind === 'tap' || s.kind === 'drag') st.pitch.caption([SCENES[s.sc].car[0], SCENES[s.sc].car[1] - 2.6], 'הכדור כאן', 'hint');
+    startAsk();
+  }
+  // a real moment from our games: play up to the freeze, then everyone answers on the freeze frame
+  // on the freeze, the camera zooms in on the ball, the teammates and the opponents
+  function zoomOf(M) {
+    const ps = [M.carrier, ...M.mates, ...M.opps];
+    const x0 = Math.min(...ps.map((p) => p.x)), x1 = Math.max(...ps.map((p) => p.x)), y0 = Math.min(...ps.map((p) => p.y)), y1 = Math.max(...ps.map((p) => p.y));
+    // zoom z around origin o maps p → o + (p − o)·z. Pick o so the action sits in the middle, keep the image covering
+    // the frame (0 ≤ o ≤ 1), and back off the zoom until every marked player is inside with a margin.
+    const fit = (z) => { const org = (c, t) => Math.max(0, Math.min(1, (c * z - t) / (z - 1)));
+      const ox = org((x0 + x1) / 2, .5), oy = org((y0 + y1) / 2, .5), map = (v, o) => o + (v - o) * z;
+      return ps.every((p) => map(p.x, ox) > .13 && map(p.x, ox) < .87 && map(p.y, oy) > .16 && map(p.y, oy) < .9) ? { z, ox, oy } : null; };
+    for (let z = 2.2; z > 1.05; z -= .05) { const f = fit(z); if (f) return { z: +f.z.toFixed(2), ox: +f.ox.toFixed(3), oy: +f.oy.toFixed(3) }; }
+    return { z: 1, ox: .5, oy: .5 };
+  }
+  function playFilm(s) {
+    const M = MOMENTS[s.m], f = $('#film'), v = f.querySelector('video'), me = st.i, Z = zoomOf(M);
+    f.style.setProperty('--z', Z.z); f.style.setProperty('--ox', Z.ox * 100 + '%'); f.style.setProperty('--oy', Z.oy * 100 + '%');
+    f.querySelector('.fz').src = M.img;
+    if (s.mode === 'predict' && L[st.i - 1] && L[st.i - 1].m === s.m) {
+      f.querySelector('.fbadge').textContent = M.game; f.classList.add('frozen', 'marked'); f.querySelector('.fmk').innerHTML = marks(M); return startAsk();
+    } f.querySelector(".fbadge").textContent = M.game + (M.min ? ` · דקה ${M.min}` : "");
+    st.phase = 'film'; sync(); $('#opts').classList.add('wait'); $('.timer').classList.add('idle');
+    const freeze = () => { if (st.i !== me || st.phase !== 'film') return; f.classList.add('frozen', 'marked'); SND.lock();
+      const c = [M.carrier.x * 1600, M.carrier.y * 900];
+      f.querySelector('.fmk').innerHTML = `<g class="tring car pulse" transform="translate(${c[0]},${c[1]})"><ellipse class="tr-glow" rx="78" ry="26"/><ellipse class="tr-base" rx="62" ry="21"/><ellipse class="tr-spin" rx="73" ry="25"/><g class="tchip" transform="translate(0,-113)"><line y1="40" y2="105"/><rect x="-92" y="-6" width="184" height="50" rx="25"/><text y="29">הכדור כאן</text></g></g>`; setTimeout(() => { if (st.i === me) { $('#opts').classList.remove('wait'); $('.timer').classList.remove('idle'); startAsk(); } }, 700); };
+    v.src = M.before; v.onended = freeze; v.onerror = freeze;
+    v.play().catch(freeze);
+  }
+  function startAsk() {
+    st.qtime = st.q.kind === 'drag' ? 35000 : st.q.kind === 'tap' || st.q.kind === 'pick' || st.q.mode === 'pick' ? 30000 : QTIME;
+    st.deadline = Date.now() + st.qtime; st.phase = 'ask'; st.lastTick = null; updateAnswered(); sync();
     const tf = $('#tf'), C = 2 * Math.PI * 52; tf.style.strokeDasharray = C;
     st.timer = setInterval(() => {
-      const left = Math.max(0, st.deadline - Date.now()); $('#tt').textContent = Math.ceil(left / 1000); tf.style.strokeDashoffset = C * (1 - left / QTIME);
+      const left = Math.max(0, st.deadline - Date.now()); $('#tt').textContent = Math.ceil(left / 1000); tf.style.strokeDashoffset = C * (1 - left / st.qtime);
       if (left < 5500 && left > 0 && Math.ceil(left / 1000) !== st.lastTick) { st.lastTick = Math.ceil(left / 1000); SND.tick(); $('.timer').classList.add('hot'); }
       if (!left) reveal();
     }, 100);
   }
   function updateAnswered() { const e = $('#ans'); if (!e) return; const n = [...st.players.values()].filter((p) => p.ans[st.qNo] != null).length; e.textContent = st.players.size ? `ענו ${n} מתוך ${st.players.size}` : ''; }
   function reveal() {
-    if (st.phase !== 'ask') return; clearInterval(st.timer); st.phase = 'rev'; SND.reveal();
-    const s = st.q, cnt = s.opts.map(() => 0), sc = SCENES[s.sc];
+    if (st.phase !== 'ask') return; clearInterval(st.timer); st.phase = 'rev'; SND.reveal(); view.classList.add('revealed');
+    const s = st.q, cnt = s.opts.map(() => 0), sc = s.sc ? SCENES[s.sc] : null;
     st.players.forEach((p) => {
       const a = p.ans[st.qNo]; if (!a) { p.streak = 0; return; }
-      if (s.kind === 'tap') { a.ok = FIX.tapOk(sc, sc.mover, a.p);
+      if (s.kind === 'pick') { let k = null, bd = 3.5; const all = [...sc.mates.map((m) => ['m' + m.n, m.p]), ...sc.opp.map((o, i) => ['o' + i, o])];
+        all.forEach(([key, q]) => { const d = Math.hypot(q[0] - a.p[0], q[1] - a.p[1]); if (d < bd) { bd = d; k = key; } }); a.ok = k === sc.pick; }
+      else if (s.kind === 'film' && s.mode === 'pick') a.ok = filmTapOk(s, MOMENTS[s.m], a.p);
+      else if (s.kind === 'tap') { a.ok = FIX.tapOk(sc, sc.mover, a.p);
         if (!a.ok) { const j = TRI.judge({ car: sc.car, opp: sc.opp, mates: [...sc.mates, { n: sc.mover, p: a.p }] }); a.why = TRI.WHY[j.why] || 'אין משולש'; } }
+      else if (s.kind === 'drag') { const moved = { car: sc.car, opp: sc.opp, mates: sc.mates.map((m) => { const x = a.mates.find((y) => String(y.n) === String(m.n)); return x ? { n: m.n, p: x.p } : m; }) };
+        const j = TRI.judge(moved); a.ok = j.tri; a.scene = moved; if (!a.ok) a.why = TRI.WHY[j.why] || 'אין משולש'; }
       else { cnt[a.o] = (cnt[a.o] || 0) + 1; a.ok = a.o === st.right; }
-      if (a.ok) { p.streak++; a.pts = Math.round(500 + 500 * a.left / QTIME) + Math.min(p.streak - 1, 3) * 100; p.score += a.pts; } else { p.streak = 0; a.pts = 0; }
+      if (a.ok) { p.streak++; a.pts = Math.round(500 + 500 * a.left / st.qtime) + Math.min(p.streak - 1, 3) * 100; p.score += a.pts; } else { p.streak = 0; a.pts = 0; }
     });
     if (s.kind === 'tap') return revealTap(s, sc);
+    if (s.kind === 'drag') return revealDrag(s, sc);
+    if (s.kind === 'pick') { $('.timer').classList.add('done'); return revealPick(s, sc); }
     const tot = Math.max(1, cnt.reduce((a, b) => a + b, 0));
     view.querySelectorAll('.opt').forEach((o, k) => { o.classList.add(k === st.right ? 'right' : 'wrong'); o.querySelector('.cnt').textContent = cnt[k]; o.querySelector('em').style.width = (100 * cnt[k] / tot) + '%'; });
     $('.timer').classList.add('done');
+    if (s.kind === 'film') return revealFilm(s);
     st.pitch.show(SCENES[s.sc], 'answer', { pad: 5 });
     if (s.kind === 'where') { const k = Object.keys(SCENES[s.sc].spots)[st.right], sc = SCENES[s.sc];
       st.pitch.show({ car: sc.car, mates: [...sc.mates, { n: sc.mover, p: sc.spots[k] }], opp: sc.opp }, 'answer', { pad: 5 }); }
+    ruleChip(s.kind === 'where' ? { car: sc.car, mates: [...sc.mates, { n: sc.mover, p: sc.spots[Object.keys(sc.spots)[st.right]] }], opp: sc.opp } : sc);
     const ex = explain(s); $('#ex b').textContent = ex.h; $('#ex span').textContent = ex.s; $('#ex').classList.add('on', TRI.judge(SCENES[s.sc]).tri || s.kind === 'where' ? 'g' : 'r');
     sync();
     if (s.kind !== 'where') showFix(s);
+  }
+  // the rule that decided it, as a big badge on the pitch
+  const RULE = { line: [1, 'לא בקו ישר'], flat: [2, 'אחד גבוה, אחד נמוך'], shadow: [3, 'צא מהצל'], close: [4, '8–10 צעדים'], far: [4, '8–10 צעדים'] };
+  function ruleChip(sc) {
+    const j = TRI.judge(sc), r = RULE[j.why], b = $('.board'); if (!b) return;
+    b.insertAdjacentHTML('beforeend', j.tri ? '<div class="rulechip ok"><b>✓</b>כל 4 הכללים</div>' : r ? `<div class="rulechip"><b>${r[0]}</b>${r[1]}</div>` : '');
   }
   // no triangle? show the smallest move that makes one, on the same picture
   async function showFix(q) {
@@ -253,10 +336,170 @@
     const ex = explain(q); $('#ex b').textContent = ex.h; $('#ex span').textContent = ex.s; $('#ex').classList.add('on', 'g');
     sync();
   }
+  // drag station: every kid's solution on one pitch, then the fastest right one, with his face
+  function revealDrag(q, sc) {
+    const pts = [...st.players.values()].map((p) => ({ p, a: p.ans[st.qNo] })).filter((x) => x.a);
+    const good = pts.filter((x) => x.a.ok);
+    st.pitch.show(sc, 'shadows', { pad: 11 });
+    pts.forEach(({ p, a }, k) => a.mates.forEach((m) => st.pitch.dot(m.p, a.ok, String(m.n), k * 60)));
+    $('#tapres').innerHTML = pts.length ? `<b>${good.length}</b> מתוך ${pts.length} בנו משולש` : '';
+    const best = good.sort((x, y) => y.a.left - x.a.left)[0], me = st.i;
+    const ex = $('#ex'); ex.classList.add('on', 'g');
+    $('#ex b').textContent = 'ירוק = בנו משולש · אדום = עוד לא'; $('#ex span').textContent = 'כל עיגול הוא מקום שמישהו בכיתה בחר.';
+    sync();
+    setTimeout(() => {
+      if (st.i !== me || st.phase !== 'rev') return;
+      const sol = best ? best.a.scene : (FIX.fix(sc) || {}).scene; if (!sol) return;
+      sc.mates.forEach((m) => { const to = sol.mates.find((x) => x.n === m.n).p; if (Math.hypot(to[0] - m.p[0], to[1] - m.p[1]) > .5) st.pitch.ghost(m.p, to); });
+      st.pitch.show(sol, 'answer', { pad: 11, frameScene: { car: sc.car, opp: sc.opp, mates: [...sc.mates, ...sol.mates] }, keepGhost: true });
+      $('#pw').classList.add('win'); SND.reveal();
+      if (best) { ex.classList.add('who'); ex.insertAdjacentHTML('afterbegin', `<div class="exav">${avatar(best.p)}</div>`); $('#ex b').textContent = `הכי מהר: ${best.p.name}`; $('#ex > span').textContent = 'שתי מסירות פתוחות, בזווית, אחד גבוה ואחד נמוך.'; }
+      else { $('#ex b').textContent = 'ככה בונים את המשולש'; $('#ex span').textContent = 'שתי מסירות פתוחות, בזווית, אחד גבוה ואחד נמוך.'; }
+    }, 1600 + pts.length * 60);
+  }
+  // a real moment: the marks on the freeze frame, why, then what really happened
+  // broadcast-style telestration on our real frame: spotlight on the action, glowing floor rings, flowing pass lanes,
+  // the opponent's "shadow" drawn as a dark cone, the triangle lit up, and the fix as an arrow to a ghost ring
+  function marks(M) {
+    const P = (o) => [o.x * 1600, o.y * 900], c = P(M.carrier), open = M.mates.filter((m) => m.role === 'open');
+    const f = (v) => v.toFixed(1), d2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ring = (p, cls, r, delay, label) => `<g class="tring ${cls}" transform="translate(${f(p[0])},${f(p[1])})" style="--dl:${delay}ms">
+        <ellipse class="tr-glow" rx="${r * 1.25}" ry="${r * .42}"/><ellipse class="tr-base" rx="${r}" ry="${r * .34}"/>
+        <ellipse class="tr-spin" rx="${r * 1.18}" ry="${r * .4}"/>${label ? `<g class="tchip" transform="translate(0,${-r * .34 - 92})"><line y1="40" y2="${r * .34 + 92 - 8}"/><rect x="-${label.length * 11 + 26}" y="-6" width="${label.length * 22 + 52}" height="50" rx="25"/><text y="29">${label}</text></g>` : ''}</g>`;
+    let defs = `<defs>
+      <filter id="tglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+      <radialGradient id="tspot"><stop offset=".55" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient>
+      <linearGradient id="ttri" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf33" stop-opacity=".42"/><stop offset="1" stop-color="#ff7a1a" stop-opacity=".18"/></linearGradient>
+      <marker id="tarrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2fd27a"/></marker>
+      <marker id="tarrowW" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker>
+      <mask id="tmask"><rect width="1600" height="900" fill="#fff"/>${[M.carrier, ...M.mates, ...M.opps].map((o) => { const p = P(o); return `<ellipse cx="${f(p[0])}" cy="${f(p[1] - 40)}" rx="150" ry="130" fill="url(#tspot)"/>`; }).join('')}</mask></defs>`;
+    let h = `<rect class="tdim" width="1600" height="900" mask="url(#tmask)"/>`;
+    // the opponent's shadow: a dark cone behind him, as seen from the ball
+    M.opps.forEach((o, i) => { const p = P(o), dx = p[0] - c[0], dy = p[1] - c[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, w = 34, far = 380;
+      const a = [p[0] - uy * w * .6, p[1] + ux * w * .6], b = [p[0] + uy * w * .6, p[1] - ux * w * .6];
+      const a2 = [p[0] + ux * far - uy * w * 2.6, p[1] + uy * far + ux * w * 2.6], b2 = [p[0] + ux * far + uy * w * 2.6, p[1] + uy * far - ux * w * 2.6];
+      h += `<polygon class="tshadow" style="--dl:${200 + i * 150}ms" points="${[a, a2, b2, b].map((q) => q.map(f).join(',')).join(' ')}"/>`; });
+    // the triangle
+    if (M.tri && open.length >= 2) { const pts = [c, P(open[0]), P(open[1])], per = d2(pts[0], pts[1]) + d2(pts[1], pts[2]) + d2(pts[2], pts[0]);
+      h += `<polygon class="ttri" points="${pts.map((q) => q.map(f).join(',')).join(' ')}" style="--L:${f(per)}"/>`; }
+    // pass lanes: open ones flow toward the teammate, blocked ones stop with a big ✕
+    M.mates.forEach((m, i) => { const p = P(m), L = d2(c, p), ok = m.role === 'open';
+      const e = [c[0] + (p[0] - c[0]) * (1 - 50 / L), c[1] + (p[1] - c[1]) * (1 - 50 / L)];
+      h += `<line class="tlane-glow ${ok ? 'ok' : 'no'}" x1="${f(c[0])}" y1="${f(c[1])}" x2="${f(e[0])}" y2="${f(e[1])}" style="--dl:${500 + i * 350}ms"/>`;
+      h += `<line class="tlane ${ok ? 'ok' : 'no'}" x1="${f(c[0])}" y1="${f(c[1])}" x2="${f(e[0])}" y2="${f(e[1])}" style="--L:${f(L)};--dl:${500 + i * 350}ms" ${ok ? 'marker-end="url(#tarrow)"' : ''}/>`;
+      if (!ok) { // the ✕ goes where the nearest opponent cuts this pass
+        let mid = [(c[0] + p[0]) / 2, (c[1] + p[1]) / 2], best = 1e9;
+        M.opps.forEach((o) => { const q = P(o), t = Math.max(.15, Math.min(.85, ((q[0] - c[0]) * (p[0] - c[0]) + (q[1] - c[1]) * (p[1] - c[1])) / (L * L))),
+          on = [c[0] + (p[0] - c[0]) * t, c[1] + (p[1] - c[1]) * t], dd = d2(on, q); if (dd < best) { best = dd; mid = on; } });
+        h += `<g class="tx" transform="translate(${f(mid[0])},${f(mid[1])})" style="--dl:${900 + i * 350}ms"><circle r="30"/><path d="M-12,-12L12,12M12,-12L-12,12"/></g>`; } });
+    M.opps.forEach((o, i) => { h += ring(P(o), 'opp', 46, 300 + i * 120, ''); });
+    M.mates.forEach((m, i) => { const ok = m.role === 'open';
+      h += ring(P(m), ok ? 'ok' : 'no', 54, 700 + i * 350, (m.num ? m.num + ' · ' : '') + (ok ? 'פתוח' : m.role === 'shadow' ? 'בצל' : 'חסום')); });
+    h += ring(c, 'car', 62, 0, (M.carrier.num ? M.carrier.num + ' · ' : '') + 'הכדור');
+    if (M.tri && open.length >= 2) { const q = P(open[0]), r = P(open[1]), cx = (c[0] + 2 * q[0] + 2 * r[0]) / 5, cy = (c[1] + 2 * q[1] + 2 * r[1]) / 5;
+      h += `<g class="tbadge" transform="translate(${f(cx)},${f(cy)})"><rect x="-92" y="-30" width="184" height="60" rx="30"/><text y="13">משולש!</text></g>`; }
+    if (!M.tri && M.fix_to) { const mv = M.mates.find((m) => m.role !== 'open') || M.mates[0], a = P(mv), b = P(M.fix_to);
+      const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * .25, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * .25;
+      h += `<g class="tfix"><path d="M${f(a[0])},${f(a[1])} Q${f(mx)},${f(my)} ${f(b[0])},${f(b[1])}" marker-end="url(#tarrowW)"/>${ring(b, 'ghost', 54, 1800, 'לכאן!')}</g>`; }
+    return defs + h;
+  }
+  async function revealFilm(q) {
+    const M = MOMENTS[q.m], f = $('#film'), svg = f.querySelector('.fmk'), me = st.i;
+    if (q.mode === 'pick') return revealFilmPick(q, M, f, svg);
+    svg.innerHTML = marks(M); f.classList.add('marked');
+    const ex = $('#ex'); ex.classList.add('on', M.tri ? 'g' : 'r');
+    $('#ex b').textContent = M.tri ? 'יש משולש' : 'אין משולש'; $('#ex span').textContent = M.why + (M.fix ? ' ' + M.fix : '');
+    sync();
+    await wait(4200); if (st.i !== me || st.phase !== 'rev') return;
+    // what really happened
+    const v = f.querySelector('video'); f.classList.remove('marked', 'frozen'); f.classList.add('after');
+    f.querySelector('.fcap').textContent = 'מה קרה באמת';
+    v.src = M.after; v.onended = () => { if (st.i !== me) return; f.classList.add('frozen', 'marked'); $('#ex b').textContent = M.outcome === 'keep' ? 'שמרנו על הכדור' : 'איבדנו את הכדור'; $('#ex span').textContent = M.next; };
+    v.play().catch(() => {});
+  }
+  // taps on our real frame: right = close to a teammate of the asked kind
+  const isWant = (q, m) => (q.want === 'hide' ? m.role === 'shadow' || m.role === 'line' : m.role === 'open');
+  function filmTapOk(q, M, p) {
+    let best = null, bd = 1e9;
+    M.mates.forEach((m) => { const d = Math.hypot((m.x - p[0]) * 16 / 9, m.y - p[1]); if (d < bd) { bd = d; best = m; } });
+    return !!best && bd < .09 && isWant(q, best);
+  }
+  function revealFilmPick(q, M, f, svg) {
+    const pts = [...st.players.values()].map((p) => ({ p, a: p.ans[st.qNo] })).filter((x) => x.a);
+    const good = pts.filter((x) => x.a.ok).length;
+    const dots = pts.map(({ p, a }, k) => `<g class="fdot ${a.ok ? 'ok' : 'no'}" transform="translate(${a.p[0] * 1600},${a.p[1] * 900})" style="--dl:${k * 60}ms"><circle r="16"/><text y="7">${(p.card ? p.card.n : p.num) || ''}</text></g>`).join('');
+    svg.innerHTML = `<g class="fdots">${dots}</g>`; f.classList.add('marked');
+    $('#tapres').innerHTML = pts.length ? `<b>${good}</b> מתוך ${pts.length} מצאו` : '';
+    const me = st.i;
+    setTimeout(() => { if (st.i !== me || st.phase !== 'rev') return; svg.innerHTML = marks(M) + `<g class="fdots dim">${dots}</g>`; SND.reveal();
+      const ex = $('#ex'); ex.classList.add('on', 'g');
+      const w = M.mates.filter((m) => isWant(q, m)), n = w.map((m) => m.num).filter(Boolean);
+      $('#ex b').textContent = q.want === 'hide' ? `הנה הוא${n.length ? ' – ' + n.join(', ') : ''}: מאחורי היריב` : `ירוק = פתוח${n.length ? ' (' + n.join(', ') + ')' : ''}`;
+      $('#ex > span').textContent = M.why; }, 1500 + pts.length * 60);
+    sync();
+  }
+  // tap the player on the drawn pitch
+  function revealPick(q, sc) {
+    const pts = [...st.players.values()].map((p) => ({ p, a: p.ans[st.qNo] })).filter((x) => x.a);
+    const good = pts.filter((x) => x.a.ok).length;
+    st.pitch.show(sc, 'plain', { pad: 8 });
+    pts.forEach(({ p, a }, k) => st.pitch.dot(a.p, a.ok, (p.card ? p.card.n : p.num) || '', k * 60));
+    $('#tapres').innerHTML = pts.length ? `<b>${good}</b> מתוך ${pts.length} מצאו` : '';
+    const me = st.i;
+    setTimeout(() => { if (st.i !== me || st.phase !== 'rev') return; st.pitch.show(sc, 'answer', { pad: 8, keepGhost: true }); SND.reveal();
+      const ex = explain(q); $('#ex b').textContent = ex.h; $('#ex > span').textContent = ex.s; $('#ex').classList.add('on', 'r'); }, 1400 + pts.length * 60);
+    sync();
+  }
+  // the lab: the coach drags players on the projector, the 4 rules light up live
+  function renderLab(s) {
+    view.innerHTML = `<div class="head"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p class="lead">${s.s}</p></div>
+      <div class="labwrap"><div class="board"><div class="pwrap" id="pw"></div></div>
+      <aside class="labside"><div class="verdict" id="lv"></div><ul class="checks" id="lc"></ul><button class="ghostbtn" id="lr">מתחילים מחדש</button></aside></div>`;
+    const base = SCENES[s.sc], pos = {}; const reset = () => base.mates.forEach((m) => (pos[m.n] = m.p.slice())); reset();
+    const P = st.pitch = new Pitch($('#pw'));
+    const cur = () => ({ car: base.car, opp: base.opp, mates: base.mates.map((m) => ({ n: m.n, p: pos[m.n] })) });
+    const frame = { car: base.car, opp: base.opp, mates: [...base.mates, { p: [base.car[0] - 10, base.car[1] - 12] }, { p: [base.car[0] + 14, base.car[1] + 12] }] };
+    const draw = () => {
+      const sc = cur(), j = P.show(sc, 'answer', { pad: 2, frameScene: frame });
+      base.mates.forEach((m) => P.nodes['m' + m.n]?.classList.add('drag'));
+      const o = j.opts, ang = j.best ? j.best.ang : 0;
+      const checks = [
+        ['צא מהצל', o.every((x) => x.why !== 'shadow')],
+        ['8–10 צעדים', o.every((x) => x.why !== 'close' && x.why !== 'far')],
+        ['לא בקו ישר', !!j.best && ang >= TRI.R.MIN_ANG && ang <= TRI.R.MAX_ANG],
+        ['אחד גבוה, אחד נמוך', !!j.best && j.best.stag >= TRI.R.STAGGER],
+      ];
+      $('#lc').innerHTML = checks.map(([t, ok]) => `<li class="${ok ? 'ok' : 'no'}"><i></i>${t}</li>`).join('');
+      $('#lv').textContent = j.tri ? 'יש משולש!' : 'עוד לא משולש'; $('#lv').className = 'verdict ' + (j.tri ? 'ok' : 'no');
+      if (j.tri && !st.labWon) { st.labWon = true; SND.reveal(); }
+      if (!j.tri) st.labWon = false;
+    };
+    let hold = null;
+    const pt = (e) => { const q = P.svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const r = q.matrixTransform(P.svg.getScreenCTM().inverse()); return [r.x, r.y]; };
+    P.svg.addEventListener('pointerdown', (e) => { const p = pt(e); let bd = 3.5; hold = null;
+      base.mates.forEach((m) => { const d = Math.hypot(pos[m.n][0] - p[0], pos[m.n][1] - p[1]); if (d < bd) { bd = d; hold = m.n; } });
+      if (hold != null) { P.svg.setPointerCapture(e.pointerId); P.nodes['m' + hold].classList.add('held'); } });
+    P.svg.addEventListener('pointermove', (e) => { if (hold == null) return; const p = pt(e); pos[hold] = [Math.max(1, Math.min(59, p[0])), Math.max(1, Math.min(39, p[1]))];
+      const n = P.nodes['m' + hold]; n.style.transition = 'none'; n.style.transform = `translate(${pos[hold][0]}px,${pos[hold][1]}px)`; });
+    const up = () => { if (hold == null) return; const n = P.nodes['m' + hold]; n.style.transition = ''; n.classList.remove('held'); hold = null; draw(); };
+    P.svg.addEventListener('pointerup', up); P.svg.addEventListener('pointercancel', up);
+    $('#lr').onclick = () => { reset(); st.labWon = false; draw(); };
+    draw();
+  }
+  // get up: a short activity in the room, with a big timer
+  function renderAct(s) {
+    view.innerHTML = `<div class="actwrap"><div class="acttxt"><div class="kick">${s.kick}</div><h1 class="mega">${s.h}</h1><p class="lead">${s.s}</p>
+      <ol class="actsteps">${s.steps.map((x, k) => `<li style="--d:${300 + k * 160}ms"><b>${k + 1}</b><span>${x}</span></li>`).join('')}</ol></div>
+      <div class="acttimer"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="tb"/><circle cx="100" cy="100" r="88" class="tf" id="atf"/></svg><b id="att">${s.secs}</b><button class="ghostbtn" id="ago">מתחילים ▶</button></div></div>`;
+    const C = 2 * Math.PI * 88, tf = $('#atf'); tf.style.strokeDasharray = C; tf.style.strokeDashoffset = 0;
+    $('#ago').onclick = () => { const t0 = Date.now(), T = s.secs * 1000; $('#ago').remove(); SND.go(); clearInterval(st.timer);
+      st.timer = setInterval(() => { const left = Math.max(0, T - (Date.now() - t0)); $('#att').textContent = Math.ceil(left / 1000); tf.style.strokeDashoffset = C * (1 - left / T);
+        if (!left) { clearInterval(st.timer); SND.reveal(); $('#att').textContent = '✓'; } }, 200); };
+  }
   function renderRank() {
     const top = ranked().slice(0, 5);
     view.className = 'view v-rank';
-    view.innerHTML = `<div class="kick">אחרי שאלה ${st.qNo}</div><h2>הטבלה</h2><ol class="rank" id="rk"></ol>`;
+    view.innerHTML = `<div class="kick">אחרי שאלה ${st.qNo}</div><h2>הטבלה</h2>${battle()}<ol class="rank" id="rk"></ol>`;
     const ol = $('#rk');
     top.forEach((p, k) => { const li = document.createElement('li'); li.style.setProperty('--d', k * 90 + 'ms');
       const a = p.ans[st.qNo];
@@ -264,6 +507,17 @@
       li.querySelector('.pn').textContent = (p.num ? p.num + ' · ' : '') + p.name; ol.appendChild(li); });
   }
 
+  // red team vs white team: average points, so a team with one kid more isn't ahead just for that
+  function teams() {
+    const t = { r: [], w: [] }; st.players.forEach((p) => t[p.team] && t[p.team].push(p.score));
+    const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
+    return { r: avg(t.r), w: avg(t.w), nr: t.r.length, nw: t.w.length };
+  }
+  function battle() {
+    const t = teams(); if (!t.nr || !t.nw) return '';
+    const k = t.r + t.w ? t.r / (t.r + t.w) : .5;
+    return `<div class="battle" style="--k:${k.toFixed(3)}"><div class="bt r"><b>האדומים</b><span>${t.r}</span></div><div class="bbar"><i></i></div><div class="bt w"><span>${t.w}</span><b>הלבנים</b></div></div>`;
+  }
   function renderRules(s) {
     const ic = {
       angle: '<line x1="20" y1="70" x2="62" y2="22"/><line x1="20" y1="70" x2="90" y2="62"/><path d="M38 50 A26 26 0 0 1 46 67" class="arc"/><circle cx="20" cy="70" r="7" class="b"/><circle cx="62" cy="22" r="7"/><circle cx="90" cy="62" r="7"/>',
@@ -313,7 +567,8 @@
   function renderPodium() {
     const r = ranked();
     if (!r.length) { view.innerHTML = `<div class="ttl"><div class="kick">סיימנו</div><h1 class="mega">כל הכבוד!</h1><p class="lead">עכשיו – לאימון.</p></div>`; return; }
-    view.innerHTML = `<div class="kick">סיום</div><h2>המנצחים</h2><div class="pod" id="pod"></div><div class="rest" id="rest"></div>`;
+    const t = teams(), tw = t.nr && t.nw ? (t.r === t.w ? 'תיקו בין הקבוצות!' : `הקבוצה המנצחת: ${t.r > t.w ? 'האדומים' : 'הלבנים'}`) : '';
+    view.innerHTML = `<div class="kick">סיום</div><h2>המנצחים</h2>${tw ? `<div class="tw ${t.r > t.w ? 'r' : 'w'}">${tw}<small>${t.r} · ${t.w}</small></div>` : ''}<div class="pod" id="pod"></div><div class="rest" id="rest"></div>`;
     const order = [1, 0, 2];
     order.forEach((k) => { const p = r[k]; if (!p) return; const c = document.createElement('div'); c.className = 'pc p' + (k + 1); c.style.setProperty('--d', (k === 0 ? 1600 : k === 1 ? 900 : 300) + 'ms');
       c.innerHTML = `${p.card ? `<img class="hero" src="${p.card.img}" alt="">` : ''}<div class="who"><b class="pn"></b><span>${p.score}</span></div><div class="stand">${k + 1}</div>`; c.querySelector('.pn').textContent = p.name; $('#pod').appendChild(c); });
@@ -322,8 +577,9 @@
   }
 
   function renderMission(s) {
-    view.innerHTML = `<div class="ttl"><div class="kick">${s.kick}</div><h1 class="mega">${s.h}</h1><p class="lead">${s.s}</p>
-      <div class="cues">${s.cue.map((c, k) => `<span style="--d:${300 + k * 150}ms">${c}</span>`).join('')}</div></div>`;
+    view.innerHTML = `<div class="msn"><div class="ttl"><h1 class="mega">${s.h}</h1><p class="lead">${s.s}</p>
+      <div class="cues">${s.cue.map((c, k) => `<span style="--d:${300 + k * 150}ms">${c}</span>`).join('')}</div></div><div class="board"><div class="pwrap" id="pw"></div></div></div>`;
+    const P = new Pitch($('#pw')); P.show(SCENES.good, 'answer', { pad: 6 });
   }
 
   // ---------- keys (also a presentation clicker) ----------

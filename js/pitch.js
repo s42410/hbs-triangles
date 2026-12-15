@@ -83,6 +83,13 @@
     if (mode === 'plain') return null;
     const j = TRI.judge(s);
     if (mode === 'answer' || mode === 'shadows') s.opp.forEach((o) => this.shadow(s.car, o));
+    // show the problem itself: the straight line, or the two at the same height
+    if (mode === 'answer' && !j.tri && j.best && (j.why === 'line' || j.why === 'flat')) {
+      const a = s.mates[j.best.pair[0]].p, b = s.mates[j.best.pair[1]].p;
+      if (j.why === 'line') { const ext = (p, q, k) => [p[0] + (p[0] - q[0]) * k, p[1] + (p[1] - q[1]) * k];
+        el('line', { class: 'probline', x1: ext(a, b, .25)[0], y1: ext(a, b, .25)[1], x2: ext(b, a, .25)[0], y2: ext(b, a, .25)[1] }, this.under); }
+      else { const x = (a[0] + b[0]) / 2; el('line', { class: 'probline', x1: x, y1: Math.min(a[1], b[1]) - 3, x2: x, y2: Math.max(a[1], b[1]) + 3 }, this.under); }
+    }
     if (mode === 'answer' && j.tri) {
       const a = s.mates[j.best.pair[0]].p, b = s.mates[j.best.pair[1]].p;
       el('polygon', { class: 'tri', points: [s.car, a, b].map((p) => p.join(',')).join(' ') }, this.under);

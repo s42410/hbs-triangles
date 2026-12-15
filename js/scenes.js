@@ -20,6 +20,22 @@
     // "tap where he should stand" (phones): the right area comes from the rules
     q_tap1:   { car: [24, 20], mates: [{ n: 6, p: [22, 30] }], opp: [[28, 20], [28, 28]], mover: 8 },
     q_tap2:   { car: [36, 26], mates: [{ n: 9, p: [44, 20] }], opp: [[41, 25], [39, 32], [47, 24]], mover: 6 },
+    // "drag your teammates on the phone until there is a triangle"
+    q_drag1:  { car: [26, 20], mates: [{ n: 8, p: [34, 20] }, { n: 6, p: [34, 27] }], opp: [[30, 20], [30, 24]], drag: [8, 6] },
+    q_drag2:  { car: [36, 14], mates: [{ n: 9, p: [40, 14] }, { n: 11, p: [45, 14] }], opp: [[42, 18], [39, 9]], drag: [9, 11] },
+    // the 4 rules, each as "problem → fix" (same players, so they move between the two pictures)
+    r1a: { car: [24, 20], mates: [{ n: 8, p: [31, 15] }, { n: 6, p: [17, 25] }], opp: [[28, 23]] },
+    r1b: { car: [24, 20], mates: [{ n: 8, p: [31, 15] }, { n: 6, p: [22, 28] }], opp: [[28, 23]] },
+    r2a: { car: [24, 20], mates: [{ n: 8, p: [31, 14] }, { n: 6, p: [31, 26] }], opp: [[28, 20]] },
+    r2b: { car: [24, 20], mates: [{ n: 8, p: [31, 14] }, { n: 6, p: [23, 28] }], opp: [[28, 20]] },
+    r3a: { car: [24, 20], mates: [{ n: 8, p: [33, 20] }, { n: 6, p: [23, 28] }], opp: [[28, 20]] },
+    r3b: { car: [24, 20], mates: [{ n: 8, p: [32, 13] }, { n: 6, p: [23, 28] }], opp: [[28, 20]] },
+    r4a: { car: [24, 20], mates: [{ n: 8, p: [26, 17] }, { n: 6, p: [23, 28] }], opp: [[28, 20]] },
+    r4b: { car: [24, 20], mates: [{ n: 8, p: [31, 13] }, { n: 6, p: [23, 28] }], opp: [[28, 20]] },
+    // the lab: the coach drags players on the projector, the rules light up live
+    lab: { car: [24, 20], mates: [{ n: 8, p: [33, 20] }, { n: 6, p: [31, 26] }], opp: [[28, 20], [29, 25]] },
+    // "tap the player": who is hiding behind an opponent?
+    q_pick1: { car: [22, 20], mates: [{ n: 8, p: [32, 20] }, { n: 6, p: [24, 29] }, { n: 9, p: [31, 11] }], opp: [[27, 20], [30, 15]], pick: 'm8' },
     q_where:  { car: [24, 20], mates: [{ n: 6, p: [20, 28] }], opp: [[28, 20], [31, 27]], spots: { 'א': [33, 20], 'ב': [18, 32], 'ג': [25, 23], 'ד': [31, 13] }, mover: 8 },
   };
   root.SCENES = S;
