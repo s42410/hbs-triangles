@@ -255,23 +255,60 @@ function init() {
 
   // a real kit painted on the athlete: regions are read from the bind (T-)pose, in metres (model is 1.8 m tall)
   const KITS = { red: { shirt: 0xd31f2b, trim: 0xffffff, shorts: 0xffffff, socks: 0xd31f2b }, blue: { shirt: 0x2a56c6, trim: 0xffffff, shorts: 0x15204a, socks: 0xffffff } };
-  const SKINS = [0xc98d66, 0xe0ac86, 0x8d5a3b, 0xb87a52, 0xd9a07a];
+  const SKINS = [0xc98d66, 0xe0ac86, 0x8d5a3b, 0xb87a52, 0xd9a07a], HAIRS = [0x1a120c, 0x3b2414, 0x0c0b0a, 0x5a3a1e, 0x241710], EYES = [0x3b2414, 0x4a6a3a, 0x2a1a10, 0x3d5a7a, 0x22150c];
   let kitN = 0;
-  function kitMaterial(k, skin) {
+  function kitMaterial(k, skin, hair, eye) {
     const mt = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0 });
     mt.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { cShirt: { value: new THREE.Color(k.shirt) }, cTrim: { value: new THREE.Color(k.trim) }, cShorts: { value: new THREE.Color(k.shorts) },
-        cSocks: { value: new THREE.Color(k.socks) }, cSkin: { value: new THREE.Color(skin) } });
+        cSocks: { value: new THREE.Color(k.socks) }, cSkin: { value: new THREE.Color(skin) }, cHair: { value: new THREE.Color(hair) }, cEye: { value: new THREE.Color(eye) } });
       sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-      sh.fragmentShader = `varying vec3 vBind; uniform vec3 cShirt, cTrim, cShorts, cSocks, cSkin;
+      sh.fragmentShader = `varying vec3 vBind; uniform vec3 cShirt, cTrim, cShorts, cSocks, cSkin, cHair, cEye;
+        // a painted face on the head, from the head's shape in the T-pose (chin 1.52 m, crown 1.81 m, eyes in the dip at 1.64 m)
+        float ell(vec2 d, vec2 r) { return length(d / r); }
+        vec3 face(vec3 p, float ax, float y) {
+          vec3 skin = cSkin;
+          skin *= 1.0 - smoothstep(1.56, 1.47, y) * .25 * step(p.z, .09);            // shadow under the chin
+          bool front = p.z > .045;
+          // hair: crown, a hairline across the forehead, sides above the ears, the back of the head
+          float hairline = 1.712 + .02 * smoothstep(.02, .07, ax) - .01 * sin(ax * 90.);
+          if (y > 1.775 || (front && y > hairline) || (!front && y > 1.655 && p.z > -.02 && ax > .06) || (p.z < -.02 && y > 1.615 && ax < .16) || (y > 1.70 && !front)) return cHair;
+          if (!front) {
+            if (ax > .07 && y > 1.6 && y < 1.67 && abs(p.z) < .035) return skin * .86;   // ears
+            return skin;
+          }
+          // brows
+          float by = 1.668 + .006 * (1. - pow((ax - .033) / .02, 2.));
+          if (ax > .014 && ax < .053 && abs(y - by) < .0042) return mix(cHair, skin, .15);
+          // eyes: white, iris, pupil, a dark upper lid
+          vec2 e = vec2(ax - .033, y - 1.643);
+          float r = ell(e, vec2(.0125, .0062));
+          if (r < 1.0) {
+            if (e.y > .0035 && r > .55) return vec3(.12, .08, .06);
+            float ir = length(e - vec2(0., .0004));
+            if (ir < .0022) return vec3(.02);
+            if (ir < .0052) return cEye;
+            return vec3(.93, .91, .88);
+          }
+          if (r < 1.25 && e.y > 0.) return skin * .72;                                  // lid crease
+          // nose: soft side shading and nostrils
+          if (ax < .02 && y > 1.598 && y < 1.64) skin *= 1. - .06 * smoothstep(.006, .016, ax) * smoothstep(1.64, 1.615, y);
+          if (abs(ax - .008) < .0042 && abs(y - 1.602) < .0026) return skin * .45;
+          // mouth: a small smile
+          float my = 1.575 + ax * ax * 8.;
+          if (ax < .021 && abs(y - my) < .0026 + .0012 * (1. - ax / .021)) return mix(skin, vec3(.42, .13, .12), .85);
+          if (ax < .02 && y < my && y > my - .007) skin = mix(skin, vec3(.75, .4, .35), .25);    // lower lip
+          // cheeks
+          skin = mix(skin, vec3(.85, .45, .4), .12 * (1. - smoothstep(0., .025, length(vec2(ax - .047, y - 1.605)))));
+          return skin;
+        }
         vec3 kitColor(vec3 p) {
           float ax = abs(p.x), y = p.y;
           if (y < .085) return vec3(.05);                                   // boots
           if (y < .43) return (y > .40) ? cTrim : cSocks;                    // socks + top band
           if (y < .62) return cSkin;                                         // knees / thighs
-          if (y < .98 && ax < .26) return (y > .955) ? cShirt : cShorts;     // shorts
-          if (y > 1.63 || (y > 1.5 && p.z < -.035 && ax < .11)) return vec3(.07, .045, .03); // hair
-          if (y > 1.47 && ax < .12) return cSkin;                            // neck + face
+          if (y < 1.0 && ax < .26) return (y > .975) ? cShirt : cShorts;     // shorts
+          if ((y > 1.5 && ax < .13) || (y > 1.455 && ax < .065)) return face(p, ax, y);                     // head: hair, face, ears, neck
           if (ax > .44) return cSkin;                                        // forearms + hands
           if (ax > .41) return cTrim;                                        // sleeve cuff
           if (y > 1.43 && ax < .07 && p.z > 0.) return cTrim;                // collar
@@ -287,7 +324,7 @@ function init() {
     const clip = (n) => g.animations.find((a) => a.name === n);
     [...reds, blue, blue2].forEach((P) => {
       const m = SkeletonUtils.clone(g.scene); m.scale.setScalar(.8);   // ~1.45 m: a 10-year-old
-      const kit = KITS[P.shirt === 0xd8202c ? 'red' : 'blue'], mat = kitMaterial(kit, SKINS[(P.pid ?? kitN++) % SKINS.length]);
+      const kit = KITS[P.shirt === 0xd8202c ? 'red' : 'blue'], ki = (P.pid ?? kitN++), mat = kitMaterial(kit, SKINS[ki % SKINS.length], HAIRS[(ki * 2) % 5], EYES[(ki * 3) % 5]);
       m.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; o.material = mat; });
       const spine = m.getObjectByName('mixamorig:Spine2');
       if (spine && P.n) { const num = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ map: numTex(P.n, '#ffffff'), transparent: true, depthWrite: false }));
@@ -374,14 +411,14 @@ function init() {
     vis += (want - vis) * Math.min(1, dt * 3.2); cv.style.opacity = (vis * (+cv.style.getPropertyValue('--dim') || 1)).toFixed(3); shade.style.opacity = vis.toFixed(3);
     if (want === 0 && vis < .01) { running = false; cv.style.opacity = 0; return; }
     if (document.hidden) { running = false; return; }
-    play(RM ? 0 : dt);
+    play(RM || (window.STAGE3D && STAGE3D.pause) ? 0 : dt);
     const v = VIEWS[mode] || VIEWS.lobby;
     if (!RM) ang += v.spin * dt;
     camR += (v.r - camR) * Math.min(1, dt * 1.6); camH += (v.h - camH) * Math.min(1, dt * 1.6); camShift += (v.shift - camShift) * Math.min(1, dt * 1.6);
     const c = new THREE.Vector3(0, 0, 0); reds.forEach((r) => c.add(r.position)); c.multiplyScalar(1 / 3); if (window.STAGE3D && STAGE3D.focus != null) c.copy(reds[STAGE3D.focus].position);   // debug close-up
     look.lerp(c, Math.min(1, dt * 1.4));
     cam.position.set(look.x + Math.cos(ang) * camR, camH, look.z + Math.sin(ang) * camR);
-    cam.lookAt(look.x, 1, look.z);
+    cam.lookAt(look.x, (window.STAGE3D && STAGE3D.lookY) || 1, look.z);
     cam.setViewOffset(W, H, -camShift * W * .5, 0, W, H);
     // crowd, flags, LED boards, film grain: all driven by time
     if (!RM) { crowdU.uTime.value = clock; boards.forEach((t) => (t.offset.x = (clock * .035) % 1)); cornerFlags.forEach((f, i) => (f.rotation.y = Math.sin(clock * 3 + i) * .35)); }
