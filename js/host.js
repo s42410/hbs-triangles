@@ -314,6 +314,12 @@
   }
 
   // a live question
+  // GSAP (if it loaded): words of the question rise one by one, the right answer kicks, scores count up. Without it, CSS does the job.
+  const GS = () => window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function motionQ() {
+    if (!GS()) return; const h = $('.qh'); if (!h) return; view.classList.add('gs');
+    if (window.SplitText) { gsap.registerPlugin(SplitText); const sp = new SplitText(h, { type: 'words', wordsClass: 'w' }); gsap.from(sp.words, { y: 30, opacity: 0, duration: .55, stagger: .06, ease: 'power3.out' }); }
+  }
   function renderQ(s) {
     st.qNo = s.fromMap ? s.uid : L.slice(0, st.i + 1).filter((x) => x.t === 'q' && !x.fromMap).length; st.q = s; st.rights = LESSON.answers(s); st.right = st.rights.length ? st.rights[0] : answer(s);
     view.innerHTML = `<div class="qtop"><div class="qn">${s.fromMap ? 'מהמפה' : `שאלה ${st.qNo}<small>/${QN}</small>`}</div><h2 class="qh">${s.h}</h2>
@@ -325,6 +331,7 @@
           <b>לוחצים בטלפון</b><p>על המקום שבו ${SCENES[s.sc].mover} צריך לעמוד</p><div class="tapres" id="tapres"></div></div>` : `<div class="opts" id="opts">${s.opts.map((o, k) => `<div class="opt ${SH[k]}" style="--d:${k * 80}ms"><i class="sh"></i><span class="ol">${o}</span><span class="bar"><em></em></span><b class="cnt">0</b></div>`).join('')}</div>`}</div>
       <div class="explain" id="ex"><b></b><span></span></div>
       <div class="answered" id="ans"></div>`;
+    motionQ();
     if (s.kind === 'film') return playFilm(s);
     st.pitch = new Pitch($('#pw')); st.pitch.show(SCENES[s.sc], 'plain', { pad: s.kind === 'tap' || s.kind === 'drag' ? 11 : s.kind === 'pick' ? 8 : 5 });
     if (s.kind === 'tap' || s.kind === 'drag') st.pitch.caption([SCENES[s.sc].car[0], SCENES[s.sc].car[1] - 2.6], 'הכדור כאן', 'hint');
@@ -368,7 +375,11 @@
       if (!left) reveal();
     }, 100);
   }
-  function updateAnswered() { const e = $('#ans'); if (!e) return; const n = [...st.players.values()].filter((p) => p.ans[st.qNo] != null).length; e.textContent = st.players.size ? `ענו ${n} מתוך ${st.players.size}` : ''; }
+  // who already answered: every player's face, lit when his answer is in
+  function updateAnswered() {
+    const e = $('#ans'); if (!e) return; const ps = [...st.players.values()], n = ps.filter((p) => p.ans[st.qNo] != null).length;
+    e.innerHTML = ps.length ? `<span class="afaces">${ps.slice(0, 24).map((p) => `<i class="af${p.ans[st.qNo] != null ? ' in' : ''}">${avatar(p)}</i>`).join('')}</span><span class="acount"><b>${n}</b>/${ps.length} ענו</span>` : '';
+  }
   function reveal() {
     if (st.phase !== 'ask') return; clearInterval(st.timer); st.phase = 'rev'; SND.reveal(); view.classList.add('revealed');
     { const o = $('#opts'), ex = $('#ex'); if (o && ex && o.querySelector('.opt')) o.appendChild(ex); }   // the explanation sits under the answers, never on them
@@ -393,6 +404,9 @@
     if (s.kind === 'pick') { $('.timer').classList.add('done'); return revealPick(s, sc); }
     const tot = Math.max(1, cnt.reduce((a, b) => a + b, 0));
     view.querySelectorAll('.opt').forEach((o, k) => { o.classList.add((st.rights.length ? st.rights.includes(k) : k === st.right) ? 'right' : 'wrong'); o.querySelector('.cnt').textContent = cnt[k]; o.querySelector('em').style.width = (100 * cnt[k] / tot) + '%'; });
+    { const got = [...st.players.values()].filter((p) => p.ans[st.qNo] && p.ans[st.qNo].ok);   // only the ones who got it right, never who was wrong
+      if (GS()) gsap.fromTo('.opt.right', { scale: 1 }, { scale: 1.07, duration: .18, yoyo: true, repeat: 1, ease: 'power2.out', clearProps: 'transform' });
+      if (got.length) view.querySelectorAll('.opt.right').forEach((o) => o.insertAdjacentHTML('beforeend', `<span class="ofaces">${got.slice(0, 9).map((p, k) => `<i style="--k:${k}">${avatar(p)}</i>`).join('')}${got.length > 9 ? `<i class="more">+${got.length - 9}</i>` : ''}</span>`)); }
     $('.timer').classList.add('done');
     if (s.kind === 'film') return revealFilm(s);
     st.pitch.show(SCENES[s.sc], 'answer', { pad: 5 });
@@ -628,7 +642,8 @@
     top.forEach((p, k) => { const li = document.createElement('li'); li.style.setProperty('--d', k * 90 + 'ms');
       const a = p.ans[st.qNo];
       li.innerHTML = `<span class="pos">${k + 1}</span>${avatar(p)}<span class="pn"></span><span class="gain" dir="ltr">${a && a.ok ? '+' + a.pts : ''}</span><b class="ps">${p.score}</b>`;
-      li.querySelector('.pn').textContent = (p.num ? p.num + ' · ' : '') + p.name; ol.appendChild(li); });
+      li.querySelector('.pn').textContent = (p.num ? p.num + ' · ' : '') + p.name; ol.appendChild(li);
+      if (GS() && a && a.ok) { const b = li.querySelector('.ps'), o = { v: p.score - a.pts }; b.textContent = o.v; gsap.to(o, { v: p.score, duration: 1.1, delay: .4 + k * .09, ease: 'power2.out', onUpdate: () => (b.textContent = Math.round(o.v)) }); } });
   }
 
   // red team vs white team: average points, so a team with one kid more isn't ahead just for that

@@ -918,3 +918,72 @@ body.phone{background:
 .rank .pos{background:none;width:auto;min-width:46px;font-family:var(--disp);font-weight:700;font-size:64px;color:rgba(241,239,230,.55)}
 .rank li:first-child .pos{background:none;color:var(--flood)}
 .rank .ps{font-family:var(--disp);font-weight:700;font-size:72px;line-height:1}
+
+/* ===================== v8.2 · questions & answers ===================== */
+/* projector: question number as a scoreboard, answer cards like kit fabric, faces of who answered */
+.qn{font-family:var(--disp);font-weight:700;font-size:76px;line-height:.85;color:var(--flood);display:flex;align-items:baseline;gap:4px}
+.qn small{font-size:40px;color:rgba(241,239,230,.45)}
+.qh{font-size:66px;line-height:1.05}
+.timer{width:128px;height:128px}
+.timer circle{stroke-width:9}.timer .tb{stroke:rgba(241,239,230,.1)}.timer .tf{stroke:var(--flood)}
+.timer b{font-size:70px;padding-top:6px}
+.timer.hot b{color:#ff6b74}
+
+.opt{border-radius:16px;min-height:112px;gap:22px;padding:0 24px;
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 16px,transparent 16px 32px),linear-gradient(180deg,rgba(255,255,255,.12),rgba(0,0,0,.12)),var(--c);
+  box-shadow:0 12px 28px rgba(0,0,0,.4),inset 0 -5px 0 rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.25)}
+.opt .sh{width:56px;height:56px;background:rgba(255,255,255,.95);filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
+.opt .cnt{font-family:var(--disp);font-weight:700;font-size:52px;line-height:1}
+.opt.right{transform:scale(1.03);box-shadow:0 0 0 4px var(--chalk),0 0 50px rgba(255,210,63,.35),0 18px 50px rgba(0,0,0,.5)}
+.opt.right::after{content:"";width:46px;height:46px;border-radius:50%;background:var(--chalk) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23138a45' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/70% no-repeat;
+  font-size:0;inset-inline-end:20px;top:50%;margin-top:-23px;animation:okpop .45s .15s var(--e-out) both}
+@keyframes okpop{from{opacity:0;transform:scale(.6)}}
+.opt.right .cnt{margin-inline-end:62px}
+.ofaces{position:relative;z-index:1;display:flex;flex-direction:row-reverse;margin-inline-end:14px}
+.ofaces i{display:block;margin-inline-start:-14px;animation:faceup .4s calc(.35s + var(--k) * 60ms) var(--e-out) both}
+.ofaces .av{width:58px;height:58px;border:3px solid var(--chalk);object-position:50% 6%;background:#5a1016}
+.ofaces .av.none{font-size:22px}
+.ofaces .more{font:800 22px Heebo;align-self:center;margin-inline-start:6px}
+@keyframes faceup{from{opacity:0;transform:translateY(10px) scale(.9)}}
+
+.answered{display:flex;align-items:center;gap:16px;top:30px;inset-inline-end:166px;color:var(--chalk)}
+.afaces{display:flex;flex-direction:row-reverse}
+.af{display:block;margin-inline-start:-12px;opacity:.28;filter:grayscale(1);transition:opacity .25s var(--e-out),filter .25s var(--e-out),transform .25s var(--e-out)}
+.af.in{opacity:1;filter:none;transform:translateY(-4px)}
+.af .av{width:50px;height:50px;border:3px solid #04110c;object-position:50% 6%}
+.af.in .av{border-color:var(--grn)}
+.af .av.none{font-size:20px}
+.acount{font:700 24px Heebo;color:rgba(241,239,230,.7)}.acount b{font-family:var(--disp);font-weight:700;font-size:46px;color:var(--chalk);margin-inline-end:2px}
+
+.explain{border-radius:14px;background:rgba(4,17,12,.92);border:1px solid rgba(241,239,230,.12);border-inline-start:6px solid var(--grn)}
+.explain.r{border-inline-start-color:#ff4d57}
+.explain b{font-family:var(--disp);font-weight:700;font-size:50px;line-height:.95}
+
+/* phone: same cards, my face on the result */
+.pq span{font-family:var(--disp);font-weight:700;font-size:28px;letter-spacing:.5px;color:var(--flood)}
+.pq h2{font-size:27px}
+.pa{border-radius:16px;
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 12px,transparent 12px 24px),linear-gradient(180deg,rgba(255,255,255,.12),rgba(0,0,0,.12)),var(--c);
+  box-shadow:inset 0 -5px 0 rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .16s var(--e-out),opacity .25s var(--e-out),filter .25s var(--e-out),box-shadow .2s}
+.pa .sh{width:44px;height:44px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
+.pa.sel{transform:scale(1.02);box-shadow:0 0 0 4px var(--chalk),0 0 30px rgba(255,210,63,.4)}
+.tbar{height:10px;background:rgba(241,239,230,.1)}.tbar i{background:var(--flood)}
+
+.ph-rev{gap:6px}
+.ph-rev.ok{background:radial-gradient(420px 380px at 50% 28%,rgba(47,210,122,.3),transparent 70%),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 64px,transparent 64px 128px)}
+.ph-rev.no{background:radial-gradient(420px 380px at 50% 28%,rgba(255,77,87,.24),transparent 70%),repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 64px,transparent 64px 128px)}
+.rme{position:relative;width:180px;height:180px;margin-bottom:10px}
+.rme-av{width:180px;height:180px;border-radius:50%;object-fit:cover;object-position:50% 6%;background:radial-gradient(circle at 50% 100%,rgba(227,32,44,.7),#2a0a0e);border:5px solid var(--chalk);animation:cardin .5s var(--e-out) both}
+.ok .rme-av{border-color:var(--grn);box-shadow:0 0 40px rgba(47,210,122,.45)}.no .rme-av{border-color:#ff4d57}
+.rme .big-ic{position:absolute;bottom:-8px;inset-inline-start:-8px;width:76px;height:76px;font-size:44px;border:4px solid var(--turf);animation:okpop .45s .25s var(--e-out) both}
+.noav .rme{width:130px;height:130px}.noav .rme .big-ic{position:static;width:130px;height:130px;font-size:80px}
+.ph-rev h2{font-size:64px}
+.gain{font-size:84px;line-height:.9}
+.ph-rev .rt{font:700 19px Heebo}
+.place b{font-family:var(--disp);font-weight:700;font-size:170px;line-height:.85}
+.pts{font-family:var(--disp);font-weight:700;font-size:44px}
+@media (prefers-reduced-motion:reduce){.ofaces i,.rme .big-ic,.opt.right::after{animation:none}}
+.opt.right:has(.ofaces) .cnt{margin-inline-end:6px}
+.opt.right .ofaces{margin-inline-end:64px}
+.gs .qh{animation:none}
+.qh .w{display:inline-block}

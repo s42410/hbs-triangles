@@ -236,9 +236,12 @@
 
   function rev(m) {
     scr.className = 'ph-rev ' + (m.ok === true ? 'ok' : m.ok === false ? 'no' : 'none');
-    scr.innerHTML = `<div class="big-ic">${m.ok === true ? '✓' : m.ok === false ? '✕' : '…'}</div><h2>${m.ok === true ? 'נכון!' : m.ok === false ? 'לא הפעם' : 'לא ענית'}</h2>
+    scr.innerHTML = `<div class="rme">${card ? '<img class="rme-av" alt="">' : ''}<div class="big-ic">${m.ok === true ? '✓' : m.ok === false ? '✕' : '…'}</div></div><h2>${m.ok === true ? 'נכון!' : m.ok === false ? 'לא הפעם' : 'לא ענית'}</h2>
       ${m.ok ? `<div class="gain" dir="ltr">+${+m.pts}</div>` : ''}<p class="rt"></p><div class="me">מקום ${+m.rank} · ${+m.score} נקודות</div>${team ? `<div class="tm tm-${team}">קבוצת ${TEAM[team]}</div>` : ''}`;
     scr.querySelector('.rt').textContent = m.right;
+    if (card) scr.querySelector('.rme-av').src = card.img; else scr.classList.add('noav');
+    const g = scr.querySelector('.gain'); if (g && +m.pts > 0) { const to = +m.pts, t0 = performance.now();   // the points count up
+      const step = (t) => { const k = Math.min(1, (t - t0) / 700); g.textContent = '+' + Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
     vib(m.ok ? [40, 60, 40] : 120);
   }
 
