@@ -323,15 +323,35 @@ function init() {
           if (ax > .41) return cTrim;                                        // sleeve cuff
           if (y > 1.43 && ax < .07 && p.z > 0.) return cTrim;                // collar
           if (ax > .17 && ax < .2 && y > .98 && y < 1.4) return mix(cShirt, cTrim, .6); // side stripe
+          // club crest on the left chest: a round badge, white ring around the team colour
+          float cr = length(vec2(p.x - .075, y - 1.31));
+          if (p.z > .05 && cr < .03) return cr > .022 ? vec3(.95) : (cr < .012 ? cTrim : cShirt * 1.15);
           return cShirt;
-        }\n` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = kitColor(vBind);');
+        }
+        float folds(vec3 p) { return .5 + .5 * sin(p.y * 70. + sin(p.x * 25.) * 2.) * sin(p.x * 40. + p.z * 30.); }\n` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = kitColor(vBind); if (vBind.y > .62 && vBind.y < 1.43 && abs(vBind.x) < .44) diffuseColor.rgb *= .93 + .07 * folds(vBind);');
     };
     return mt;
   }
 
+  // hair with volume: a deformed half-sphere over the skull, tufted with noise, three styles
+  const hairStrands = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) { const x = Math.random() * 256, y = Math.random() * 256, l = 6 + Math.random() * 14, v = 60 + Math.random() * 140; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 3, y + l); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t; })();
+  function hairGeo(style, seed) {
+    const geo = new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI * .62), v = geo.attributes.position, q = new THREE.Vector3();
+    const R = (a) => { const x = Math.sin(a * 12.9898 + seed * 78.233) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < v.count; i++) { q.fromBufferAttribute(v, i);
+      const front = Math.max(0, q.z), drop = front * .55 + Math.max(0, -q.z) * (style === 2 ? -.15 : .05);   // hairline sits high at the forehead, lower at the nape
+      const tuft = style === 1 ? .10 * Math.sin(q.x * 23 + seed) * Math.sin(q.z * 19) * Math.sin(q.y * 17) : style === 2 ? .045 * R(i) : .018 * R(i);
+      const lift = 1 + tuft + (q.y > .6 ? (style === 2 ? .12 : .05) * (q.y - .6) : 0);
+      v.setXYZ(i, q.x * .123 * lift, (q.y - drop * (1 - q.y)) * .108 * lift + .03, q.z * .132 * lift - .006); }
+    geo.computeVertexNormals(); return geo; }
+  let headLocal = null;
   // swap the simple figures for the rigged athlete once it loads (the simple ones stay if it fails)
   new GLTFLoader().load(ATHLETE, (g) => {
     const clip = (n) => g.animations.find((a) => a.name === n);
+    g.scene.updateMatrixWorld(true);
+    const H0 = g.scene.getObjectByName('mixamorig:Head'); if (H0) headLocal = H0.matrixWorld.clone().invert().multiply(new THREE.Matrix4().makeTranslation(0, 1.66, 0));
     [...reds, blue, blue2].forEach((P) => {
       const m = SkeletonUtils.clone(g.scene); m.scale.set(.72, .8, .74);   // ~1.45 m and slimmer: a 10-year-old
       const kit = KITS[P.shirt === 0xd8202c ? 'red' : 'blue'], ki = (P.pid ?? kitN++), mat = kitMaterial(kit, SKINS[ki % SKINS.length], HAIRS[(ki * 2) % 5], EYES[(ki * 3) % 5]);
@@ -339,6 +359,10 @@ function init() {
       const spine = m.getObjectByName('mixamorig:Spine2');
       if (spine && P.n) { const num = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ map: numTex(P.n, '#ffffff'), transparent: true, depthWrite: false }));
         num.position.set(0, 6, -13); num.rotation.y = Math.PI; spine.add(num); }
+      const head = m.getObjectByName('mixamorig:Head');
+      if (head && headLocal) { const hg = new THREE.Group(); hg.matrixAutoUpdate = false; hg.matrix.copy(headLocal); head.add(hg);
+        const hm = new THREE.Mesh(hairGeo(ki % 3, ki * 1.7 + 1), new THREE.MeshStandardMaterial({ color: HAIRS[(ki * 2) % 5], roughness: .75, bumpMap: hairStrands, bumpScale: 2.5, map: hairStrands }));
+        hm.castShadow = true; hg.add(hm); }
       P.children.forEach((c) => { if (c !== P.ring) c.visible = false; });
       P.add(m);
       const mx = new THREE.AnimationMixer(m), A = { idle: mx.clipAction(clip('idle')), walk: mx.clipAction(clip('walk')), run: mx.clipAction(clip('run')) };
