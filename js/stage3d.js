@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 // night sky light for reflections (Poly Haven, CC0)
 const NIGHT_HDR = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/moonless_golf_1k.hdr';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -145,6 +146,7 @@ function init() {
   const stepMat = new THREE.MeshStandardMaterial({ color: 0x24282c, roughness: .95 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: .6, metalness: .3 });
   const fans = [];   // {x,y,z,ry}
+  const poleMatS = new THREE.MeshStandardMaterial({ color: 0x23272d, metalness: .6, roughness: .4 });
   const stands = [[0, -(PWd / 2 + 7), PL + 26, 0], [0, PWd / 2 + 7, PL + 26, Math.PI], [-(PL / 2 + 8), 0, PWd + 12, Math.PI / 2], [PL / 2 + 8, 0, PWd + 12, -Math.PI / 2]];
   stands.forEach(([x, z, len, r]) => {
     const s = new THREE.Group(); s.position.set(x, 0, z); s.rotation.y = r; scene.add(s); s.updateMatrixWorld();
@@ -204,6 +206,31 @@ function init() {
   fans.forEach((f, i) => { m4.makeRotationY(f.ry); m4.setPosition(f.v); crowd.setMatrixAt(i, m4); aFrame[i] = Math.floor(Math.random() * FR); aPhase[i] = Math.random() * 6.28; aAng[i] = Math.atan2(f.v.z, f.v.x); });
   fanGeo.setAttribute('aFrame', new THREE.InstancedBufferAttribute(aFrame, 1)); fanGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(aPhase, 1)); fanGeo.setAttribute('aAng', new THREE.InstancedBufferAttribute(aAng, 1));
   crowd.frustumCulled = false; scene.add(crowd);
+  // phone-camera flashes twinkling in the stands
+  const NFL = 420, flG = new THREE.BufferGeometry(), flP = new Float32Array(NFL * 3), flS = new Float32Array(NFL);
+  for (let i = 0; i < NFL; i++) { const f = fans[Math.floor(Math.random() * fans.length)]; flP.set([f.v.x, f.v.y + 1.05, f.v.z], i * 3); flS[i] = Math.random() * 100; }
+  flG.setAttribute('position', new THREE.BufferAttribute(flP, 3)); flG.setAttribute('aSeed', new THREE.BufferAttribute(flS, 1));
+  const flashes = new THREE.Points(flG, new THREE.ShaderMaterial({ uniforms: crowdU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    vertexShader: `attribute float aSeed; uniform float uTime; varying float vA;
+      void main(){ float t = uTime * 3.0 + aSeed * 7.0, k = floor(t); float r = fract(sin(k * 12.9898 + aSeed * 78.233) * 43758.5453);
+        vA = step(.93, r) * (1.0 - fract(t)) ; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 260.0 * vA / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(vec3(1.0, .97, .92) * 3.0, vA * (1.0 - d * 2.0)); }` }));
+  flashes.frustumCulled = false; scene.add(flashes);
+  // giant screens over both end stands, showing the slide that is on now
+  const scrC = document.createElement('canvas'); scrC.width = 1024; scrC.height = 512; const scrT = new THREE.CanvasTexture(scrC); scrT.colorSpace = THREE.SRGBColorSpace;
+  function drawScreen(txt) { const g = scrC.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#1a0507'); bg.addColorStop(1, '#3a070c'); g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
+    g.fillStyle = '#d8202c'; g.fillRect(0, 0, 1024, 92); g.fillStyle = '#fff'; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 58px Heebo, Arial'; g.fillText('הפועל באר שבע · ילדים ג׳ לבן', 512, 48);
+    let size = 120; g.font = `900 ${size}px Heebo, Arial`; while (g.measureText(txt).width > 940 && size > 50) { size -= 6; g.font = `900 ${size}px Heebo, Arial`; }
+    g.fillText(txt, 512, 280); g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '700 40px Heebo, Arial'; g.fillText('המשולשים שלנו', 512, 440);
+    g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = 0; y < 512; y += 4) g.fillRect(0, y, 1024, 1);   // LED rows
+    scrT.needsUpdate = true; }
+  drawScreen('המשולשים שלנו'); document.fonts?.ready.then(() => drawScreen('המשולשים שלנו'));
+  [-1, 1].forEach((d) => { const S = new THREE.Group(); S.position.set(d * (PL / 2 + 22), 25, 0); S.rotation.y = -d * Math.PI / 2; scene.add(S);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(17, 9, .8), poleMatS); fr.position.z = -.45; S.add(fr);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshBasicMaterial({ map: scrT, toneMapped: false, fog: false })); S.add(sc);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(.8, 8, .8), poleMatS); leg.position.set(0, -8, -.6); S.add(leg); });
   // a few big flags waving in the stands
   const bigFlag = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8, map: (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d');
     g.fillStyle = '#d8202c'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#fff'; g.fillRect(0, 64, 256, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })() });
@@ -414,9 +441,32 @@ function init() {
   }
   place(0, true); ball.position.copy(reds[0].position).add(new THREE.Vector3(.4, BR, 0));
 
+  // ---------- celebration: fireworks over the stands, confetti over the pitch (podium + end only) ----------
+  const FW = 8, FWN = 110, fwG = new THREE.BufferGeometry(), fwPos = new Float32Array(FW * FWN * 3), fwCol = new Float32Array(FW * FWN * 3), fwVel = new Float32Array(FW * FWN * 3), fwAge = new Float32Array(FW).fill(9);
+  fwG.setAttribute('position', new THREE.BufferAttribute(fwPos, 3)); fwG.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
+  const fwMat = new THREE.PointsMaterial({ size: 1.8, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 1 });
+  const fireworks = new THREE.Points(fwG, fwMat); fireworks.frustumCulled = false; fireworks.visible = false; scene.add(fireworks);
+  const FWC = [[1, .25, .25], [1, 1, 1], [1, .8, .35], [1, .4, .45]]; let fwNext = 0, fwI = 0;
+  function burst() { const b = fwI++ % FW, a = Math.random() * 6.28, R = 40 + Math.random() * 20, c = new THREE.Vector3(Math.cos(a) * R, 30 + Math.random() * 14, Math.sin(a) * R * .7), col = FWC[Math.floor(Math.random() * 4)];
+    fwAge[b] = 0; for (let i = 0; i < FWN; i++) { const k = (b * FWN + i) * 3, u = Math.random() * 2 - 1, th = Math.random() * 6.28, sp = 9 + Math.random() * 4, sq = Math.sqrt(1 - u * u);
+      fwPos.set([c.x, c.y, c.z], k); fwVel.set([sq * Math.cos(th) * sp, u * sp, sq * Math.sin(th) * sp], k); fwCol.set(col, k); } }
+  const NCF = 700, cfMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(.32, .46), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), NCF), cf = [];
+  for (let i = 0; i < NCF; i++) { cf.push({ p: new THREE.Vector3(rnd(-30, 30), rnd(0, 30), rnd(-20, 20)), r: new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6)), s: rnd(2, 6), v: rnd(1.2, 2.4) });
+    cfMesh.setColorAt(i, new THREE.Color([0xd8202c, 0xffffff, 0xd8202c, 0xffc94a][i % 4])); }
+  cfMesh.frustumCulled = false; cfMesh.visible = false; scene.add(cfMesh); const cfO = new THREE.Object3D();
+  function celebrate(dt) { const on = (mode === 'podium' || mode === 'end') && !RM; fireworks.visible = cfMesh.visible = on; if (!on) return;
+    fwNext -= dt; if (fwNext <= 0) { burst(); fwNext = .5 + Math.random() * .9; }
+    for (let b = 0; b < FW; b++) { if (fwAge[b] > 3) { for (let i = 0; i < FWN; i++) fwCol.fill(0, (b * FWN + i) * 3, (b * FWN + i) * 3 + 3); continue; } fwAge[b] += dt; const f = Math.max(0, 1 - fwAge[b] / 2.6);
+      for (let i = 0; i < FWN; i++) { const k = (b * FWN + i) * 3; fwVel[k + 1] -= 6 * dt; for (let j = 0; j < 3; j++) { fwVel[k + j] *= 1 - 1.4 * dt; fwPos[k + j] += fwVel[k + j] * dt; } const c = fwCol; c[k] *= f > 0 ? Math.pow(f, dt * 2) : 0; c[k + 1] *= f > 0 ? Math.pow(f, dt * 2.4) : 0; c[k + 2] *= f > 0 ? Math.pow(f, dt * 2.6) : 0; } }
+    fwG.attributes.position.needsUpdate = true; fwG.attributes.color.needsUpdate = true;
+    cf.forEach((c, i) => { c.p.y -= c.v * dt; c.p.x += Math.sin(clock * 1.3 + i) * dt * .6; if (c.p.y < 0) { c.p.y = 26 + Math.random() * 6; }
+      c.r.x += c.s * dt; c.r.y += c.s * .7 * dt; cfO.position.copy(c.p); cfO.rotation.copy(c.r); cfO.updateMatrix(); cfMesh.setMatrixAt(i, cfO.matrix); });
+    cfMesh.instanceMatrix.needsUpdate = true; }
+
   // ---------- post: bloom on lights / lines ----------
   const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { samples: 4, type: THREE.HalfFloatType })); comp.setPixelRatio(1); comp.setSize(W, H);
   comp.addPass(new RenderPass(scene, cam));
+  const bokeh = new BokehPass(scene, cam, { focus: 30, aperture: .0012, maxblur: .006 }); comp.addPass(bokeh);
   const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .6, .5, .92); comp.addPass(bloom);
   comp.addPass(new OutputPass());
   // broadcast look: soft vignette + a little film grain
@@ -432,8 +482,8 @@ function init() {
     lobby: { r: 38, h: 16, a: .35, spin: .035, shift: 0, dim: .55 },
     title: { r: 5, h: 7.5, a: -.55, spin: .02, shift: -.4, dim: 1, tv: true },
     chapter: { r: 21, h: 6, a: .9, spin: .025, shift: -.42, dim: 1 },
-    podium: { r: 40, h: 17, a: 2.4, spin: .03, shift: 0, dim: .4 },
-    end: { r: 34, h: 12, a: -2.2, spin: .04, shift: 0, dim: .5 },
+    podium: { r: 40, h: 17, a: 2.4, spin: .03, shift: 0, dim: .62 },
+    end: { r: 34, h: 12, a: -2.2, spin: .04, shift: 0, dim: .66 },
   };
   let tvx = 0, mode = null, vis = 0, want = 0, ang = 0, camR = 30, camH = 10, camShift = 0, look = new THREE.Vector3(), chapN = 1;
   function setMode(t) {
@@ -443,6 +493,7 @@ function init() {
     const v = VIEWS[t]; const was = mode; mode = t;
     if (was !== t || t === 'chapter') ang = v.a + (t === 'chapter' ? chapN * 1.25 : 0);
     cv.style.setProperty('--dim', v.dim); document.body.dataset.v3 = t;
+    setTimeout(() => { const h = document.querySelector('.view h1, .view h2, .view .ctitle'); drawScreen(t === 'podium' ? 'כל הכבוד!' : t === 'end' ? 'נתראה במגרש!' : (h?.textContent || 'המשולשים שלנו').trim().slice(0, 40)); }, 120);
     loop();
   }
   const RM_OFF = false;
@@ -473,13 +524,14 @@ function init() {
     cam.setViewOffset(W, H, -camShift * W * .5, 0, W, H);
     // crowd, flags, LED boards, film grain: all driven by time
     if (!RM) { crowdU.uTime.value = clock; boards.forEach((t) => (t.offset.x = (clock * .035) % 1)); cornerFlags.forEach((f, i) => (f.rotation.y = Math.sin(clock * 3 + i) * .35)); }
-    grade.uniforms.uT.value = clock % 10;
+    grade.uniforms.uT.value = clock % 10; celebrate(dt);
+    bokeh.uniforms.focus.value = cam.position.distanceTo(look); bokeh.enabled = perf.lv === 0 && !(window.STAGE3D && STAGE3D.noDof);
     comp.render(dt);
     // weak laptop on the projector? render smaller (CSS scales it up) and keep it smooth
     perf.t += dt; perf.n++;
     if (perf.t > 2 && !perf.done) { const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
       if (fps < 42 && perf.lv < 2) { perf.lv++; const k = perf.lv === 1 ? .72 : .5; renderer.setSize(W * k, H * k, false); comp.setSize(W * k, H * k);
-        if (perf.lv === 2) { renderer.shadowMap.enabled = false; bloom.enabled = false; } }
+        bokeh.enabled = false; if (perf.lv === 2) { renderer.shadowMap.enabled = false; bloom.enabled = false; } }
       else perf.done = perf.lv > 0 || fps >= 42; }
     requestAnimationFrame(frame);
   }
