@@ -75,6 +75,7 @@
       else if (st.phase === 'film') m = { ph: 'watch', h: 'מסתכלים על המסך' };
       else if (st.phase === 'rev') { const a = p.ans[st.qNo]; m = { ph: 'rev', q: st.qNo, ok: a ? a.ok : null, pts: a ? a.pts : 0, right: rightText(a), score: p.score, rank, n: st.players.size }; }
       else if (st.phase === 'rank' || s.t === 'podium') m = { ph: 'rank', score: p.score, rank, n: st.players.size };
+      else if (s.t === 'mission' || s.t === 'end' || s.t === 'map') m = { ph: 'take', score: p.score };   // v16: the four ideas, to take home on the phone
       else m = { ph: 'watch', h: s.h || s.kick || 'מסתכלים על המסך' };
       m.t = 'v'; m.sid = `${st.sess}:${st.i}:${st.phase === 'rank' ? 'rank' : st.phase}:${st.qNo}`; m.team = p.team;
       net.send(p.cid, m);
@@ -143,7 +144,7 @@
 
   function render() {
     const s = L[st.i]; view.className = 'view v-' + s.t; view.innerHTML = '';
-    ({ story: renderStory, chapter: renderChapter, clip: renderClip, lab: renderLab, act: renderAct, lobby: renderLobby, title: renderTitle, idea: renderIdea, q: renderQ, rules: renderRules, move: renderMove, pro: renderPro, shape: renderShape, podium: renderPodium, mission: renderMission, end: renderEnd, map: renderMap })[s.t](s);
+    ({ chain: renderChain, story: renderStory, chapter: renderChapter, clip: renderClip, lab: renderLab, act: renderAct, lobby: renderLobby, title: renderTitle, idea: renderIdea, q: renderQ, rules: renderRules, move: renderMove, pro: renderPro, shape: renderShape, podium: renderPodium, mission: renderMission, end: renderEnd, map: renderMap })[s.t](s);
   }
 
   // lobby = the home screen: how to join + the squad, each player appears as his character
@@ -235,6 +236,15 @@
     $('#pw').classList.toggle('win', !!k.win);
     $('#sd').innerHTML = s.steps.map((_, x) => `<i class="${x <= st.step ? 'on' : ''}"></i>`).join('');
     if (k.win) SND.reveal();
+    // v16: a look over the shoulder, drawn as a cone of sight from the player
+    st.pitch.svg.querySelector('.lookc')?.remove();
+    if (k.look) { const [a, b] = k.look, ang = Math.atan2(b[1] - a[1], b[0] - a[0]), r = Math.hypot(b[0] - a[0], b[1] - a[1]), w = .42, NS = 'http://www.w3.org/2000/svg';
+      const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'lookc');
+      const P = (t) => [a[0] + r * Math.cos(ang + t), a[1] + r * Math.sin(ang + t)];
+      const p1 = P(-w), p2 = P(w);
+      g.innerHTML = `<defs><radialGradient id="lkg" cx="${a[0]}" cy="${a[1]}" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5ad1ff" stop-opacity=".55"/><stop offset="1" stop-color="#5ad1ff" stop-opacity=".04"/></radialGradient></defs>
+        <path d="M${a[0]} ${a[1]} L${p1[0]} ${p1[1]} A${r} ${r} 0 0 1 ${p2[0]} ${p2[1]} Z" fill="url(#lkg)" stroke="#5ad1ff" stroke-width=".12" stroke-opacity=".7"/>`;
+      st.pitch.svg.insertBefore(g, st.pitch.top); }
   }
 
   // ---------- story: a short animated scene, like a TV tactics replay. Beats play on their own; → jumps ahead ----------
@@ -269,20 +279,26 @@
   }
   // ---------- real footage of pro teams: the official video, embedded (not downloaded) ----------
   function renderClip(s) {
-    const yt = `https://www.youtube-nocookie.com/embed/${s.yt}?start=${s.start || 0}${s.end ? '&end=' + s.end : ''}&autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1&controls=0&disablekb=1&enablejsapi=1`;
     view.innerHTML = `<div class="clipw"><div class="head"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p class="lead">${s.s || ''}</p>
         <ul class="watch">${(s.watch || []).map((w, k) => `<li style="--d:${300 + k * 140}ms"><b>${k + 1}</b>${w}</li>`).join('')}</ul><p class="pronote">${s.src || ''}</p></div>
       <div class="board clipb" id="cb"></div></div>`;
-    const box = $('#cb'), me = st.i, local = `media/pro/${s.yt.replace(/^-/, '_')}.mp4`;
-    // on the coach's computer the downloaded clip plays with telestration; online, the official YouTube video
-    fetch(local, { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; if (st.i === me) proPlayer(box, local, s); })
-      .catch(() => { if (st.i !== me) return;
-        // coach 16.12: no English commentator in the middle of the lesson – the clip stays silent; a cover stops a click from un-muting it
-        box.innerHTML = `<iframe src="${yt}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="ytcover"></div>`;
-        const fr = box.querySelector('iframe'), cmd = (func) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch (e) {} };
-        fr.onload = () => { cmd('mute'); cmd('playVideo'); };
-        const keep = setInterval(() => { if (st.i !== me || !fr.isConnected) return clearInterval(keep); cmd('mute'); }, 1000);
-        box.querySelector('.ytcover').onclick = (e) => { e.stopPropagation(); cmd('mute'); cmd('playVideo'); }; });
+    const box = $('#cb'), me = st.i, id = s.yt.replace(/^-/, '_'), edit = `media/pro/edit/${s.seg || id}.mp4`, local = `media/pro/${id}.mp4`;
+    // v16 (coach): the clip is a video on this computer, edited for the lesson with the marks burned in – no YouTube
+    const ok = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok, () => false);
+    ok(edit).then((e) => {
+      if (st.i !== me) return;
+      if (e) return editPlayer(box, edit);
+      return ok(local).then((l) => { if (st.i !== me) return;
+        if (l) return proPlayer(box, local, s);
+        box.innerHTML = `<div class="noclip"><b>הסרטון נמצא במחשב של המאמן</b><span>פותחים את השיעור מהקובץ "פתח שיעור משולשים" – והסרטון הערוך מתנגן כאן.</span></div>`; });
+    });
+  }
+  // the edited clip: just plays (it already stops and draws on its own); ↻ plays it again
+  function editPlayer(box, src) {
+    box.innerHTML = `<div class="film pro edit" id="film"><video playsinline preload="auto" src="${src}"></video><button class="replay" id="prp" title="שוב">↻</button></div>`;
+    const v = box.querySelector('video'); v.muted = !st.clipSound; v.volume = .6;
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    box.querySelector('#prp').onclick = (e) => { e.stopPropagation(); v.currentTime = 0; v.play().catch(() => {}); };
   }
   // the pro clip: plays, freezes on each key moment, draws rings / lanes / the triangle / pass path, counts passes, plays on
   function proPlayer(box, src, s) {
@@ -793,6 +809,15 @@
 
   // the triangle map: every real moment where it happened on the pitch; tap a dot to play it as a question
   const ZONES = { buildup: 'בילדאפ מהשוער', defense: 'הגנה', middle: 'מרכז', wing: 'אגף', attack: 'התקפה' };
+  // v16: the four ideas as one chain – each one needs the next. on = the step this part of the lesson is about (-1 = all, 4 = recap)
+  function renderChain(s) {
+    const C = window.CHAIN || [];
+    view.innerHTML = `<div class="chw"><div class="head"><div class="kick"></div><h2></h2><p class="lead"></p></div>
+      <ol class="chain">${C.map((c, k) => `<li class="${s.on === k ? 'on' : s.on === 4 || s.on === -1 ? 'all' : k < s.on ? 'past' : 'next'}" style="--d:${250 + k * 260}ms"><span class="cn2">${k + 1}</span><b></b><small></small></li>${k < C.length - 1 ? `<li class="arr" style="--d:${380 + k * 260}ms" aria-hidden="true"><svg viewBox="0 0 60 24"><path d="M58 12H6M16 3L5 12l11 9"/></svg><em>${k === 0 ? 'צריך' : k === 1 ? 'צריך' : 'ואז'}</em></li>` : ''}`).join('')}</ol></div>`;
+    view.querySelector('.kick').textContent = s.kick || ''; view.querySelector('h2').textContent = s.h || ''; view.querySelector('.lead').textContent = s.s || '';
+    view.querySelectorAll('.chain li:not(.arr)').forEach((li, k) => { li.querySelector('b').textContent = C[k].h; li.querySelector('small').textContent = C[k].s; });
+    if (s.on >= 0 && s.on < 4) SND.lock();
+  }
   function renderMap(s) {
     const all = Object.entries(MOMENTS).filter(([, M]) => M.pos), games = [...new Set(all.map(([, M]) => M.game))];
     const main = games.includes('חולון') ? 'חולון' : games[0];

@@ -72,8 +72,24 @@
       <div class="slist">${body}</div>`);
   }
 
+  // v16: video library – every edited clip (marks burned in), by the four ideas; plays here from this computer
+  const LIB = [
+    [1, 'המשולש', [['_YHbGjCNobQ', 'ארגנטינה 2006 · 24 מסירות'], ['city_46passes', 'מנצ׳סטר סיטי · 46 מסירות'], ['city_bernardo26', 'מנצ׳סטר סיטי · 26 מסירות'], ['2RIuzgf9X_8', 'ברזיל 1970 · הגול של קרלוס אלברטו']]],
+    [2, 'תנועה בלי כדור', [['01FnjjddySU', 'הפועל באר שבע · קיר של מליקסון'], ['arg_cambiasso', 'ארגנטינה · קמביאסו וקרספו'], ['barca_villagoal', 'ברצלונה · ויאה רץ מאחור'], ['barca_xavigoal', 'ברצלונה · צ׳אבי רץ לשטח'], ['barca_pedrogoal', 'ברצלונה · פדרו לקורה הרחוקה'], ['9iBTHM5JaMw', 'ארסנל · הגול של וילשייר'], ['_kQJuXktHWY', 'הפועל באר שבע · הגול של ברדה']]],
+    [4, 'כמה שפחות נגיעות', [['u_tgTPmKIKI', 'הפועל באר שבע · מתקפה מהירה'], ['barca_onetwo', 'ברצלונה · 1–2 במרכז הצפוף'], ['hbs_melikson_beitar', 'הפועל באר שבע · נגיעה, נגיעה, גול'], ['0c53c6F7TBo', 'הפועל באר שבע · מתי מותר לכדרר']]],
+  ];
+  function library() {
+    open('cvid', `<h3>ספריית הסרטונים</h3><p class="csub">כל הסרטונים ערוכים עם הסימונים, ומתנגנים מהמחשב. לוחצים – והסרטון על המסך.</p>
+      ${LIB.map(([n, h, list]) => `<div class="lgrp"><div class="lgh"><b>${n}</b>${esc(h)}</div><div class="lgrid">${list.map(([id, t]) =>
+        `<button class="lcard" data-id="${id}"><img alt="" src="media/pro/edit/${id}.jpg"><span>${esc(t)}</span></button>`).join('')}</div></div>`).join('')}
+      <div class="lplay" hidden><video playsinline controls></video><button class="lx" title="סגור">✕</button></div>`);
+    const box = ov.querySelector('.cbox'), pl = box.querySelector('.lplay'), pv = pl.querySelector('video');
+    box.querySelectorAll(".lcard img").forEach((v) => (v.onerror = () => v.closest('.lcard').remove()));
+    box.querySelectorAll('.lcard').forEach((b) => (b.onclick = () => { pv.src = `media/pro/edit/${b.dataset.id}.mp4`; pv.muted = true; pl.hidden = false; pv.play().catch(() => {}); }));
+    pl.querySelector('.lx').onclick = () => { pv.pause(); pl.hidden = true; };
+  }
   function help() {
-    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול של קטע וידאו'], ['3', 'תלת-ממד פועל/כבוי (למחשב איטי)'], ['?', 'המסך הזה']];
+    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול של קטע וידאו'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['?', 'המסך הזה']];
     open('chelp', `<h3>מקשים</h3><div class="ckeys">${K.map(([k, t]) => `<kbd>${esc(k)}</kbd><span>${esc(t)}</span>`).join('')}</div>`);
   }
 
@@ -83,9 +99,10 @@
     if (k === 'Escape' && ov) { e.preventDefault(); return close(); }
     if (k === 'g' || k === 'G' || k === 'ע') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('cmap') ? close() : slideMap(); }
     if (k === 'r' || k === 'R' || k === 'ר') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('csum') ? close() : summary(); }
+    if (k === 'v' || k === 'V' || k === 'ה') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('cvid') ? close() : library(); }
     if (k === '?' || k === 'h' || k === 'H' || k === 'י') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('chelp') ? close() : help(); }
     // while a coach panel is open, the slide keys don't move the lesson behind it
     if (ov && ['ArrowLeft', 'ArrowRight', ' ', 'Enter', 'PageDown', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); if (k === 'Enter') close(); }
   }, true);
-  window.COACH = { slideMap, summary, help, close };
+  window.COACH = { slideMap, summary, help, library, close };
 })();

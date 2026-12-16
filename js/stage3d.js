@@ -35,7 +35,6 @@ function init() {
   // too slow even at the lowest quality (or the coach pressed 3): the 3D goes away for good, the 2D look stays
   let dead = false;
   function off3d(keep = true) { dead = true; running = false; want = 0; cv.remove(); shade.remove(); document.body.classList.remove('has3d'); if (keep) try { localStorage.setItem('tri-3d', 'off'); } catch (e) {} }
-  addEventListener('keydown', (e) => { if (e.key === '3') { if (dead) { localStorage.removeItem('tri-3d'); location.reload(); } else off3d(true); } });
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030c08);
@@ -504,9 +503,12 @@ function init() {
   // ---------- loop ----------
   let last = performance.now(), running = false, clock = 0;
   const perf = { t: 0, n: 0, lv: 0, done: false };
-  function loop() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function loop() { if (REC) return; if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+  // v16: ?rec – the stadium is filmed once into short videos (js/stagevid.js plays them); here a frame is stepped by hand
+  const REC = /[?&]rec\b/.test(location.search);
   function frame(now) {
-    const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; clock += dt;
+    const raw = (now - last) / 1000, dt = REC ? raw : Math.min(.05, raw); last = now; clock += dt;
+    if (REC) vis = want;
     vis += (want - vis) * Math.min(1, dt * 3.2); cv.style.opacity = (vis * (+cv.style.getPropertyValue('--dim') || 1)).toFixed(3); shade.style.opacity = vis.toFixed(3);
     if (want === 0 && vis < .01) { running = false; cv.style.opacity = 0; return; }
     if (document.hidden) { running = false; return; }
@@ -531,6 +533,7 @@ function init() {
     comp.render(dt);
     // weak laptop on the projector? render smaller (CSS scales it up) and keep it smooth
     // a hidden / covered window pauses frames – that is not a slow laptop: don't count it
+    if (REC) return;
     if (document.hidden || raw > .25) { perf.t = 0; perf.n = 0; } else { perf.t += raw; perf.n++; }
     if (perf.t > 2) { const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
       if (fps < 40 && perf.lv < 3) { perf.lv++;
@@ -599,5 +602,7 @@ function init() {
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-slide'] });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && want) loop(); });
   sync();
-  window.STAGE3D = { setMode, VIEWS, get on() { return want; } };
+  window.STAGE3D = { setMode, VIEWS, get on() { return want; },
+    // recording: step one frame of exactly dt seconds and hand back the picture
+    step(dt) { running = false; frame(last + dt * 1000); return cv.toDataURL('image/jpeg', .93); } };
 }

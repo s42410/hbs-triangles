@@ -8,6 +8,9 @@
     out:     { car: [24, 20], mates: [{ n: 8, p: [30, 11] }], opp: [[28, 20]] },
     line:    { car: [24, 20], mates: [{ n: 8, p: [29, 15] }, { n: 6, p: [34, 10] }], opp: [[28, 20]] },
     good:    { car: [24, 20], mates: [{ n: 8, p: [30, 11] }, { n: 6, p: [26, 28] }], opp: [[28, 20]] },
+    // scanning: the ball is on its way to 6; he looks over his shoulder before it arrives
+    scan0:   { cn: 4, car: [16, 21], mates: [{ n: 6, p: [24, 20] }, { n: 8, p: [31, 13] }, { n: 7, p: [33, 29] }], opp: [[28, 21.5], [22, 26]] },
+    scan2:   { cn: 6, car: [24, 20], mates: [{ n: 4, p: [16, 21] }, { n: 8, p: [31, 13] }, { n: 7, p: [33, 29] }], opp: [[28, 21.5], [22, 26]] },
     // questions
     q_flat:   { car: [30, 20], mates: [{ n: 3, p: [30, 10] }, { n: 5, p: [30, 30] }], opp: [[34, 16], [36, 25]] },
     q_shadow: { car: [22, 26], mates: [{ n: 6, p: [32, 26] }, { n: 7, p: [26, 34] }], opp: [[27, 26], [30, 31]] },

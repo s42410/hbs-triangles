@@ -122,6 +122,15 @@
     if (m.ph === 'lobby') { home(card ? 'אתה על המסך! מחכים שהמאמן יתחיל' : 'אתם בפנים! מחכים שהמאמן יתחיל'); vib(30); return; }
     if (m.ph === 'watch' || m.ph === 'show') return home('מסתכלים על המסך');
     if (m.ph === 'rev') return rev(m);
+    if (m.ph === 'take') { vib([20, 40, 20]);
+      scr.className = 'ph-take';
+      scr.innerHTML = `<div class="tk-h"><small>מה למדנו היום</small><h2>ארבעה דברים – וכל אחד צריך את הבא</h2></div><ol class="tk">
+        <li><b>מסתכלים</b><span>לפני שהכדור מגיע – מי פתוח? איפה היריב?</span></li>
+        <li><b>זזים</b><span>מסרת? זוז! צא מהצל של היריב.</span></li>
+        <li><b>בונים משולש</b><span>שתי מסירות פתוחות – אחד קדימה, אחד מאחור.</span></li>
+        <li><b>1–2 נגיעות</b><span>יש משולש? מוסרים מהר. מכדררים רק לשטח ריק.</span></li></ol>
+        <div class="tk-m"><b>באימון:</b> המאמן שורק "קפוא!" – כולם עוצרים. יש לך משולש?</div><p class="tk-s">צברת <b></b> נקודות היום</p>`;
+      scr.querySelector('.tk-s b').textContent = +m.score || 0; return; }
     if (m.ph === 'rank') { scr.className = 'ph-rank'; scr.innerHTML = `${card ? '<img class="me-av" alt="">' : ''}<div class="place">מקום <b>${+m.rank || '-'}</b><small> מתוך ${+m.n}</small></div><div class="pts">${+m.score} נקודות</div>${team ? `<div class="tm tm-${team}">קבוצת ${TEAM[team]}</div>` : ''}`;
       if (card) scr.querySelector('.me-av').src = card.img; }
   }

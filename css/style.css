@@ -1162,3 +1162,62 @@ body[data-slide=lobby] .lclock{display:none}
 .ckeys{display:grid;grid-template-columns:auto 1fr;gap:14px 26px;align-items:center;margin-top:20px;font:600 28px Heebo}
 .ckeys kbd{font:800 24px Heebo;min-width:70px;text-align:center;padding:6px 14px;border-radius:10px;background:#f4f5f7;border:1px solid #d9dde4;border-bottom-width:3px}
 .chelp .cbox{width:900px}
+
+/* ===================== v16 · the chain: triangle ← movement ← scanning ← fewest touches ===================== */
+.v-chain{display:flex;align-items:center}
+.chw{width:100%;display:flex;flex-direction:column;gap:56px}
+.chw .head{max-width:1400px}
+.chain{list-style:none;margin:0;padding:0;display:flex;align-items:stretch;gap:0}
+.chain li:not(.arr){flex:1;position:relative;background:#fff;border:1px solid var(--pline);border-radius:20px;padding:34px 30px 32px;min-height:250px;display:flex;flex-direction:column;gap:12px;
+  box-shadow:0 10px 26px rgba(18,23,34,.07);opacity:0;transform:translateY(14px);animation:chin .55s var(--d) var(--e-out) forwards;transition:opacity .3s}
+@keyframes chin{to{opacity:1;transform:none}}
+.chain .cn2{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:900 30px Heebo;background:#eef0f3;color:#5a6372}
+.chain b{font:900 40px/1.05 Heebo;color:var(--pink)}
+.chain small{font:500 24px/1.35 Heebo;color:var(--pmut)}
+.chain li.on{border:3px solid var(--club);box-shadow:0 18px 44px rgba(200,16,46,.2)}
+.chain li.on .cn2,.chain li.all .cn2{background:var(--club);color:#fff}
+.chain li.past .cn2{background:var(--pink);color:#fff}
+.chain li.next{background:#f6f7f9}
+.chain li.next b,.chain li.next small{opacity:.45}
+.chain li.arr{flex:none;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;opacity:0;animation:fadein .4s var(--d) forwards}
+.chain li.arr svg{width:60px;height:24px}.chain li.arr path{fill:none;stroke:var(--club);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.chain li.arr em{font:800 19px Heebo;font-style:normal;color:var(--club)}
+/* edited clip (marks burned into the video) */
+.film.edit video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.noclip{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:40px;background:#f6f7f9;color:var(--pink)}
+.noclip b{font:900 44px Heebo}.noclip span{font:500 26px/1.4 Heebo;color:var(--pmut);max-width:760px}
+/* v16 · the stadium as video (js/stagevid.js) */
+.st3v{transition:opacity .7s cubic-bezier(.23,1,.32,1)}
+.st3v.on{opacity:var(--dim,1)}
+.st3v video{position:absolute;inset:0;width:1920px;height:1080px;object-fit:cover;opacity:0;transition:opacity .6s ease}
+.st3v video.on{opacity:1}
+.st3d-shade{transition:opacity .7s ease}
+/* v16 · video library (V) */
+.cvid .cbox{width:1720px;max-height:1000px;overflow:auto}
+.lgrp{margin-top:26px}
+.lgh{display:flex;align-items:center;gap:14px;font:900 30px Heebo;color:#121722;margin-bottom:14px}
+.lgh b{width:44px;height:44px;border-radius:50%;background:var(--club);color:#fff;display:grid;place-items:center;font-size:24px}
+.lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.lcard{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:10px;border-radius:16px;overflow:hidden;background:#f3f4f7;border:1px solid #d9dde4;transition:transform .16s cubic-bezier(.23,1,.32,1),box-shadow .16s}
+.lcard:hover{box-shadow:0 14px 30px rgba(18,23,34,.14)}
+.lcard:active{transform:scale(.97)}
+.lcard img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#0a0d14;display:block}
+.lcard span{font:700 21px/1.3 Heebo;padding:0 16px 14px;color:#121722}
+.lplay{position:fixed;inset:0;z-index:5;background:#000;display:grid;place-items:center}
+.lplay[hidden]{display:none}
+.lplay video{width:100%;height:100%;object-fit:contain}
+.lplay .lx{position:absolute;top:24px;left:24px;width:64px;height:64px;border-radius:50%;border:0;background:#fff;color:#121722;font:800 28px Heebo;cursor:pointer}
+/* v16 · phone: what we learned today */
+.ph-take{display:flex;flex-direction:column;gap:16px;padding:22px 18px 28px;text-align:right}
+.ph-take .tk-h small{display:block;font:800 14px Heebo;color:#c8102e;letter-spacing:.02em}
+.ph-take .tk-h h2{font:900 24px/1.2 Heebo;color:#121722;margin:4px 0 0}
+.ph-take .tk{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:tk}
+.ph-take .tk li{counter-increment:tk;position:relative;background:#fff;border:1px solid #d9dde4;border-radius:14px;padding:12px 58px 12px 14px;display:flex;flex-direction:column;gap:2px;
+  opacity:0;transform:translateY(8px);animation:tkin .35s cubic-bezier(.23,1,.32,1) forwards}
+.ph-take .tk li:nth-child(2){animation-delay:.06s}.ph-take .tk li:nth-child(3){animation-delay:.12s}.ph-take .tk li:nth-child(4){animation-delay:.18s}
+@keyframes tkin{to{opacity:1;transform:none}}
+.ph-take .tk li::before{content:counter(tk);position:absolute;right:14px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;background:#c8102e;color:#fff;display:grid;place-items:center;font:900 17px Heebo}
+.ph-take .tk b{font:900 19px Heebo;color:#121722}.ph-take .tk span{font:500 15px/1.35 Heebo;color:#5a6372}
+.ph-take .tk-m{background:#121722;color:#fff;border-radius:14px;padding:12px 14px;font:500 15px/1.4 Heebo}
+.ph-take .tk-m b{color:#ffcf33}
+.ph-take .tk-s{text-align:center;font:600 15px Heebo;color:#5a6372;margin:0}.ph-take .tk-s b{color:#c8102e;font-size:20px}
