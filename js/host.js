@@ -123,6 +123,7 @@
     const s = L[st.i];
     st.phase = s.t === 'lobby' ? 'lobby' : s.t === 'q' ? 'ask' : 'show';
     document.body.dataset.slide = s.t;
+    document.body.classList.toggle('paper', !{ lobby: 1, title: 1, chapter: 1, podium: 1, end: 1 }[s.t]);   // v15: teaching slides on light paper
     $('#prog').innerHTML = L.map((x, k) => `<i class="${k < st.i ? 'd' : k === st.i ? 'on' : ''}${x.t === 'q' ? ' q' : ''}"></i>`).join('');
     render(); sync();
     if (TILT[s.t]) requestAnimationFrame(() => requestAnimationFrame(() => view.querySelectorAll('.board').forEach((b) => b.classList.add('tilt'))));
