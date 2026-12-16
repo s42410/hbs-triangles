@@ -164,7 +164,7 @@
     P.svg.addEventListener('pointerdown', (e) => {
       if (scr.classList.contains('locked')) return;
       at = svgPt(P.svg, e); mk.style.display = ''; mk.style.transform = `translate(${at[0]}px,${at[1]}px)`;
-      btn.disabled = false; btn.textContent = `זה המקום של ${+m.mover} ✓`; vib(8);
+      btn.disabled = false; btn.textContent = `זה המקום של ${({1:'השוער',2:'המגן',3:'המגן',4:'הבלם',5:'הבלם',6:'הקשר האחורי',8:'הקשר',10:'הקשר ההתקפי',7:'הכנף',11:'הכנף',9:'החלוץ'})[+m.mover] || ''} ${+m.mover} ✓`; vib(8);
     });
     btn.onclick = () => { if (!at || scr.classList.contains('locked')) return; scr.classList.add('locked'); btn.disabled = true; btn.textContent = 'נשלח'; answer(m.q, { x: at[0], y: at[1] }); };
   }

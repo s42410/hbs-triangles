@@ -115,6 +115,7 @@
       el('path', { class: 'hair', d: 'M-.56,-1.7 A.56,.56 0 0 1 .56,-1.7 Q0,-1.95 -.56,-1.7Z' }, f);
       el('text', { class: 'num', y: .62 }, f).textContent = label ?? '';
       if (kind === 'car') ballEl(el('g', { class: 'ball' }, t), 1.25, 1.2);
+      if (kind !== 'opp' && label != null && root.LESSON && LESSON.POS(label)) el('text', { class: 'role', y: 2.75 }, g).textContent = LESSON.POS(label);   // position, not just a number
       g.style.transform = `translate(${p[0]}px,${p[1]}px) scale(.01)`;
       requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `translate(${p[0]}px,${p[1]}px)`; }));
     } else {

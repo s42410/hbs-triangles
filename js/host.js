@@ -328,7 +328,7 @@
         ${s.kind === 'drag' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="22" cy="60" r="6"/><circle cx="38" cy="44" r="6"/><path d="M22 60 L36 46" class="drg"/></svg>
           <b>גוררים בטלפון</b><p>מזיזים את ${SCENES[s.sc].drag.join(' ו-')} עד שיש משולש</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'pick' || (s.kind === 'film' && s.mode === 'pick') ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
           <b>נוגעים בטלפון</b><p>${s.kind === 'pick' ? 'על השחקן הנכון' : 'על השחקן בתמונה מהמשחק'}</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'tap' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
-          <b>לוחצים בטלפון</b><p>על המקום שבו ${SCENES[s.sc].mover} צריך לעמוד</p><div class="tapres" id="tapres"></div></div>` : `<div class="opts" id="opts">${s.opts.map((o, k) => `<div class="opt ${SH[k]}" style="--d:${k * 80}ms"><i class="sh"></i><span class="ol">${o}</span><span class="bar"><em></em></span><b class="cnt">0</b></div>`).join('')}</div>`}</div>
+          <b>לוחצים בטלפון</b><p>על המקום שבו ${LESSON.R(SCENES[s.sc].mover)} צריך לעמוד</p><div class="tapres" id="tapres"></div></div>` : `<div class="opts" id="opts">${s.opts.map((o, k) => `<div class="opt ${SH[k]}" style="--d:${k * 80}ms"><i class="sh"></i><span class="ol">${o}</span><span class="bar"><em></em></span><b class="cnt">0</b></div>`).join('')}</div>`}</div>
       <div class="explain" id="ex"><b></b><span></span></div>
       <div class="answered" id="ans"></div>`;
     motionQ();
@@ -437,7 +437,7 @@
     $('#pw').classList.add('win'); SND.reveal();
     const e = $('#ex'); e.classList.remove('r'); e.classList.add('g', 'fix');
     $('#ex b').textContent = 'ככה זה הופך למשולש';
-    $('#ex span').textContent = steps.map((m) => `${m.n} זז ${m.say}`).join(', ') + ' – עכשיו יש שתי מסירות פתוחות, בזווית.';
+    $('#ex span').textContent = steps.map((m) => `${LESSON.R(m.n)} זז ${m.say}`).join(', ') + ' – עכשיו יש שתי מסירות פתוחות, בזווית.';
   }
   // tap station: everyone's spot on the pitch, the green area where it works, and the best spot
   function revealTap(q, sc) {

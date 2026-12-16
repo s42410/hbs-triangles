@@ -119,15 +119,42 @@ function init() {
   const reds = [player(0xd8202c, 0xd8202c, '8'), player(0xd8202c, 0xd8202c, '6'), player(0xd8202c, 0xd8202c, '10')];
   const blue = player(0x2f5fd8, 0x1d2c55, '5'), blue2 = player(0x2f5fd8, 0x1d2c55, '9');
 
+  // a real kit painted on the athlete: regions are read from the bind (T-)pose, in metres (model is 1.8 m tall)
+  const KITS = { red: { shirt: 0xd31f2b, trim: 0xffffff, shorts: 0xffffff, socks: 0xd31f2b }, blue: { shirt: 0x2a56c6, trim: 0xffffff, shorts: 0x15204a, socks: 0xffffff } };
+  const SKINS = [0xc98d66, 0xe0ac86, 0x8d5a3b, 0xb87a52, 0xd9a07a];
+  let kitN = 0;
+  function kitMaterial(k, skin) {
+    const mt = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0 });
+    mt.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { cShirt: { value: new THREE.Color(k.shirt) }, cTrim: { value: new THREE.Color(k.trim) }, cShorts: { value: new THREE.Color(k.shorts) },
+        cSocks: { value: new THREE.Color(k.socks) }, cSkin: { value: new THREE.Color(skin) } });
+      sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+      sh.fragmentShader = `varying vec3 vBind; uniform vec3 cShirt, cTrim, cShorts, cSocks, cSkin;
+        vec3 kitColor(vec3 p) {
+          float ax = abs(p.x), y = p.y;
+          if (y < .085) return vec3(.05);                                   // boots
+          if (y < .43) return (y > .40) ? cTrim : cSocks;                    // socks + top band
+          if (y < .62) return cSkin;                                         // knees / thighs
+          if (y < .98 && ax < .26) return (y > .955) ? cShirt : cShorts;     // shorts
+          if (y > 1.63 || (y > 1.5 && p.z < -.035 && ax < .11)) return vec3(.07, .045, .03); // hair
+          if (y > 1.47 && ax < .12) return cSkin;                            // neck + face
+          if (ax > .44) return cSkin;                                        // forearms + hands
+          if (ax > .41) return cTrim;                                        // sleeve cuff
+          if (y > 1.43 && ax < .07 && p.z > 0.) return cTrim;                // collar
+          if (ax > .17 && ax < .2 && y > .98 && y < 1.4) return mix(cShirt, cTrim, .6); // side stripe
+          return cShirt;
+        }\n` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = kitColor(vBind);');
+    };
+    return mt;
+  }
+
   // swap the simple figures for the rigged athlete once it loads (the simple ones stay if it fails)
   new GLTFLoader().load(ATHLETE, (g) => {
     const clip = (n) => g.animations.find((a) => a.name === n);
     [...reds, blue, blue2].forEach((P) => {
       const m = SkeletonUtils.clone(g.scene); m.scale.setScalar(.8);   // ~1.45 m: a 10-year-old
-      m.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
-        o.material = o.material.clone();
-        if (/Joints/.test(o.material.name)) o.material.color.set(P.shirt === 0xd8202c ? 0xf2f2f2 : 0x1d2c55);
-        else { o.material.color.set(P.shirt); o.material.roughness = .55; o.material.metalness = 0; } });
+      const kit = KITS[P.shirt === 0xd8202c ? 'red' : 'blue'], mat = kitMaterial(kit, SKINS[(P.pid ?? kitN++) % SKINS.length]);
+      m.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; o.material = mat; });
       const spine = m.getObjectByName('mixamorig:Spine2');
       if (spine && P.n) { const num = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ map: numTex(P.n, '#ffffff'), transparent: true, depthWrite: false }));
         num.position.set(0, 6, -13); num.rotation.y = Math.PI; spine.add(num); }
@@ -211,7 +238,7 @@ function init() {
     const v = VIEWS[mode] || VIEWS.lobby;
     if (!RM) ang += v.spin * dt;
     camR += (v.r - camR) * Math.min(1, dt * 1.6); camH += (v.h - camH) * Math.min(1, dt * 1.6); camShift += (v.shift - camShift) * Math.min(1, dt * 1.6);
-    const c = new THREE.Vector3(0, 0, 0); reds.forEach((r) => c.add(r.position)); c.multiplyScalar(1 / 3);
+    const c = new THREE.Vector3(0, 0, 0); reds.forEach((r) => c.add(r.position)); c.multiplyScalar(1 / 3); if (window.STAGE3D && STAGE3D.focus != null) c.copy(reds[STAGE3D.focus].position);   // debug close-up
     look.lerp(c, Math.min(1, dt * 1.4));
     cam.position.set(look.x + Math.cos(ang) * camR, camH, look.z + Math.sin(ang) * camR);
     cam.lookAt(look.x, 1, look.z);
@@ -289,5 +316,5 @@ function init() {
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-slide'] });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && want) loop(); });
   sync();
-  window.STAGE3D = { setMode, get on() { return want; } };
+  window.STAGE3D = { setMode, VIEWS, get on() { return want; } };
 }

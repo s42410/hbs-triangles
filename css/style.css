@@ -995,3 +995,6 @@ body.phone{background:
 body[data-v3=lobby] .st3d-shade,body[data-v3=podium] .st3d-shade,body[data-v3=end] .st3d-shade{background:radial-gradient(70% 70% at 50% 50%,rgba(3,12,8,.35),rgba(3,12,8,.85))}
 .view{z-index:1}
 .has3d .v-title .bigtri,.has3d .chap .ctri{opacity:.0}
+/* position under each teammate on the teaching pitch (coach 16.12: positions, not bare numbers) */
+.pl .role{font:800 1.05px Heebo;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:rgba(4,20,12,.85);stroke-width:.32px;stroke-linejoin:round;pointer-events:none}
+.board.tilt .pl .role{font-size:1.2px}
