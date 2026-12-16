@@ -169,7 +169,7 @@
     f.innerHTML = `<span class="cnum">${p.card ? p.card.n : p.num || ''}</span>${p.card ? '<img alt="">' : shirt(p.num)}<figcaption><b></b><small></small></figcaption>`;
     if (p.card) f.querySelector('img').src = p.card.img;
     f.querySelector('b').textContent = p.card ? p.card.name.split(' ')[0] : p.name;
-    f.querySelector('small').textContent = p.card ? p.card.pos || '' : '';
+    f.querySelector('small').textContent = '';   // no positions
     const n = row.children.length; $('#squad').style.setProperty('--n', n); $('#squad').classList.toggle('has', n > 0);
     if ($('#lcount')) $('#lcount').textContent = st.players.size;
     return f;
@@ -186,7 +186,7 @@
     o.innerHTML = `<div class="rv-spot"></div><div class="rv-num"></div><div class="rv-fig"><img alt=""><i class="scan"></i></div>
       <div class="rv-txt"><h2 class="rv-name"></h2><div class="rv-meta"><b></b><span></span></div><div class="rv-ok">נכנס לשיעור</div></div>`;
     o.querySelector('.rv-num').textContent = p.card.n; o.querySelector('img').src = p.card.img;
-    o.querySelector('.rv-meta b').textContent = '#' + p.card.n; o.querySelector('.rv-meta span').textContent = p.card.pos || 'הפועל באר שבע';
+    o.querySelector('.rv-meta b').textContent = '#' + p.card.n; o.querySelector('.rv-meta span').textContent = 'הפועל באר שבע';   // coach 16.12: never show a position
     $('#app').appendChild(o); SND.scan();
     requestAnimationFrame(() => o.classList.add('on'));
     await wait(650); decode(o.querySelector('.rv-name'), p.card.name, 700); SND.lock();

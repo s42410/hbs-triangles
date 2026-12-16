@@ -77,7 +77,7 @@
     if (card) {
       scr.querySelector('.hc-num').textContent = card.n; scr.querySelector('img').src = card.img;
       scr.querySelector('h2').textContent = card.name; scr.querySelector('.hc-meta b').textContent = '#' + card.n;
-      scr.querySelector('.hc-meta span').textContent = card.pos || 'הפועל באר שבע';
+      scr.querySelector('.hc-meta span').textContent = 'הפועל באר שבע';   // no positions
     } else { scr.querySelector('.badge b').textContent = me.num || '★'; scr.querySelector('h2').textContent = me.name; }
     scr.querySelector('.hc-wait').textContent = h;
   }
