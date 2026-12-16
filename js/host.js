@@ -153,7 +153,7 @@
       <aside class="lob-join"><div class="qrcard"><div id="qr"></div><div class="code"><small>קוד כניסה</small><b>${st.code || '····'}</b></div></div>
         <ol class="howto"><li>סורקים את הקוד</li><li>שם + מספר חולצה</li><li>מחכים לדמות שלכם על המסך</li></ol>
         <div class="url">${st.url ? st.url.replace(/^https?:\/\//, '').replace(/\?.*/, '') : 'מתחבר…'}</div></aside>
-      <section class="squad" id="squad"><div class="floor"></div><div class="srow" id="srow"></div>
+      <section class="squad" id="squad"><svg class="chalk" viewBox="0 0 1000 400" aria-hidden="true"><path class="chalk-l" d="M500 36 L905 362 L95 362 Z"/><circle class="chalk-n" cx="500" cy="36" r="9"/><circle class="chalk-n" cx="905" cy="362" r="9"/><circle class="chalk-n" cx="95" cy="362" r="9"/>${matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : '<circle class="chalk-b" r="11"><animateMotion dur="5.4s" begin="1.6s" repeatCount="indefinite" path="M500 36 L905 362 L95 362 Z" keyPoints="0;.36;.36;.71;.71;1;1" keyTimes="0;.2;.33;.53;.66;.86;1" calcMode="linear"/></circle>'}</svg><div class="floor"></div><div class="srow" id="srow"></div>
         <p class="sempty" id="sempty">כאן יעמוד הסגל של היום</p><div class="scount"><b id="lcount">${st.players.size}</b> בפנים</div></section>`;
     if (st.url && window.qrcode) { const q = qrcode(0, 'M'); q.addData(st.url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); }
     st.players.forEach((p) => placeChar(p));

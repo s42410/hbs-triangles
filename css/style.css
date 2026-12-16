@@ -779,3 +779,72 @@ body.phone{min-height:100%;background:radial-gradient(600px 400px at 100% 0,rgba
 .v-q .opts .explain{position:relative;inset:auto;width:auto;max-width:none;margin:8px 0 0;flex:1 1 auto;min-height:0;overflow:hidden;z-index:1}
 .v-q .opts .explain span{font-size:24px;line-height:1.38}
 .v-q .opts .explain b{font-size:34px}
+
+/* ===================== v8 · ערב משחק ===================== */
+/* night turf under floodlights: the base is grass at night, not neutral black.
+   Display type is Karantina (condensed, jersey/scoreboard). Body stays Heebo. */
+:root{
+  --turf:#051510; --turf2:#0a2219; --chalk:#f1efe6; --flood:#ffd23f;
+  --disp:'Karantina','Heebo',sans-serif;
+  --e-out:cubic-bezier(.23,1,.32,1); --e-move:cubic-bezier(.77,0,.175,1);
+  --bg:var(--turf);
+}
+#app{background:var(--turf)}
+.bg{background:
+  radial-gradient(1200px 760px at 92% -18%,rgba(255,236,190,.13),transparent 62%),
+  radial-gradient(900px 620px at 6% -20%,rgba(255,236,190,.08),transparent 60%),
+  radial-gradient(1400px 800px at 50% 120%,rgba(227,32,44,.16),transparent 60%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 160px,transparent 160px 320px),
+  linear-gradient(180deg,#071b14,#04110c 70%,#030c08)}
+.bg::after{content:"";position:absolute;inset:0;background:radial-gradient(130% 100% at 50% 40%,transparent 55%,rgba(0,0,0,.55));pointer-events:none}
+
+/* display type */
+.mega{font-family:var(--disp);font-weight:700;font-size:210px;line-height:.82;letter-spacing:0}
+.lob-head .mega{font-size:170px}
+.rv-name{font-family:var(--disp);font-weight:700;font-size:176px;line-height:.86;letter-spacing:0}
+.cnum,.rv-num,.ch .cnum{font-family:var(--disp);font-weight:700;letter-spacing:0}
+.timer b{font-family:var(--disp);font-weight:700;font-size:60px}
+.scount b{font-family:var(--disp);font-weight:700;font-size:72px}
+.kick{letter-spacing:.02em;text-transform:none;color:var(--flood)}
+
+/* lobby: the QR is a match ticket, torn along the dashed line */
+.lob-join .qrcard{--tear:352px;background:var(--chalk);border-radius:22px;
+  -webkit-mask:radial-gradient(circle 20px at 0 var(--tear),#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 20px at 100% var(--tear),#0000 98%,#000) right/51% 100% no-repeat;
+          mask:radial-gradient(circle 20px at 0 var(--tear),#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 20px at 100% var(--tear),#0000 98%,#000) right/51% 100% no-repeat;
+  box-shadow:none;filter:drop-shadow(0 30px 60px rgba(0,0,0,.55))}
+.lob-join .code{width:100%;border-top:3px dashed rgba(10,11,16,.22);padding-top:16px}
+.lob-join .code small{font:800 20px Heebo;color:#7a1219}
+.lob-join .code b{font-family:var(--disp);font-weight:700;font-size:132px;line-height:.9;letter-spacing:10px;color:#0a0b10}
+.lob-join .howto li::before{background:transparent;border:2px solid var(--flood);color:var(--flood);font-family:var(--disp);font-weight:700;font-size:30px}
+
+/* lobby: the squad stands inside a chalk triangle, a ball goes round it */
+.squad .chalk{position:absolute;inset:auto 2% 20px;width:96%;height:auto;max-height:78%;z-index:0;overflow:visible}
+.chalk-l{fill:rgba(241,239,230,.025);stroke:rgba(241,239,230,.32);stroke-width:4;stroke-linejoin:round;stroke-dasharray:2400;stroke-dashoffset:2400;animation:chalk 1.6s .3s var(--e-move) forwards}
+.chalk-n{fill:var(--turf);stroke:var(--red);stroke-width:4;opacity:0;animation:fadein .4s 1.5s var(--e-out) forwards}
+.chalk-b{fill:#fff;stroke:#0a0b10;stroke-width:3}
+@keyframes chalk{to{stroke-dashoffset:0}}
+@keyframes fadein{to{opacity:1}}
+.squad .floor{background:radial-gradient(ellipse at 50% 50%,rgba(227,32,44,.26),rgba(227,32,44,.06) 45%,transparent 70%)}
+.srow{z-index:1}
+
+/* chapter + title: numbers in the scoreboard face */
+.cnum{-webkit-text-stroke:3px rgba(241,239,230,.14)}
+
+/* answers feel pressed */
+.opt{transition:opacity .3s var(--e-out),transform .3s var(--e-out),filter .3s var(--e-out)}
+.nav button{transition:transform .16s var(--e-out),background-color .2s}
+.nav button:active{transform:scale(.96)}
+
+/* ---------- phone ---------- */
+body.phone{background:
+  radial-gradient(520px 360px at 100% -10%,rgba(255,236,190,.14),transparent 62%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.02) 0 64px,transparent 64px 128px),
+  linear-gradient(180deg,#082019,var(--turf) 60%)}
+.ph-join h1,.ph-wait h2,.ph-scan h2,.ph-rev h2{font-family:var(--disp);font-weight:700;font-size:56px;line-height:.95;letter-spacing:0}
+.gain{font-family:var(--disp);font-weight:700;font-size:72px;color:var(--flood)}
+.ph-join input:focus{border-color:var(--flood);background:rgba(255,210,63,.07)}
+.ph-join input:focus-visible,.big:focus-visible,.pa:focus-visible{outline:3px solid var(--flood);outline-offset:3px}
+.big,.pa{transition:transform .16s var(--e-out)}
+
+@media (prefers-reduced-motion:reduce){.chalk-l{animation:none;stroke-dashoffset:0}.chalk-n{animation:none;opacity:1}}
+.v-chapter .cnum,.chap .cnum{inset-inline-end:30px}
