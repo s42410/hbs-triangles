@@ -10,7 +10,9 @@
   function margin(s) {
     const j = T.judge(s); if (!j.tri) return -1;
     const b = j.best, R = T.R;
-    return Math.min(b.ang - R.MIN_ANG, R.MAX_ANG - b.ang, (b.stag - R.STAGGER) * 6);
+    const pa = s.mates[b.pair[0]].p, pb = s.mates[b.pair[1]].p, depth = Math.max(Math.abs(pa[0] - s.car[0]), Math.abs(pb[0] - s.car[0]), b.stag) - R.FLAT;
+    const dist = Math.min(...b.pair.map((i) => { const d = j.opts[i].d; return Math.min(d - R.MIN_D, R.MAX_D - d); }));
+    return Math.min(b.ang - R.MIN_ANG, depth * 6, dist * 4);
   }
 
   function fix(s) {

@@ -3,6 +3,10 @@
 (function (root) {
   const NS = 'http://www.w3.org/2000/svg';
   const PW = 60, PH = 40;
+  const JERSEY = 'M-.75,-1.15 L-1.45,-.85 L-1.8,.1 L-1.15,.35 L-1.05,-.15 L-1.05,1.25 L1.05,1.25 L1.05,-.15 L1.15,.35 L1.8,.1 L1.45,-.85 L.75,-1.15 Q0,-.55 -.75,-1.15Z';
+  // a real-looking football: white with black patches
+  function ballEl(g, x, y) { g.setAttribute('transform', `translate(${x},${y})`); const b = el('g', { class: 'bspin' }, g);
+    el('circle', { class: 'bw', r: .55 }, b); el('path', { class: 'bp', d: 'M0,-.2 L.19,-.06 L.12,.16 L-.12,.16 L-.19,-.06Z M0,-.55 L0,-.2 M.52,-.17 L.19,-.06 M.32,.45 L.12,.16 M-.32,.45 L-.12,.16 M-.52,-.17 L-.19,-.06' }, b); return g; }
   const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
 
   function Pitch(host, opts = {}) {
@@ -10,14 +14,18 @@
     const svg = this.svg = el('svg', { class: 'pitch', viewBox: `0 0 ${PW} ${PH}`, preserveAspectRatio: 'xMidYMid meet' }, host);
     const defs = el('defs', {}, svg);
     defs.innerHTML = `
-      <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f7a43"/><stop offset="1" stop-color="#145c31"/></linearGradient>
+      <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a9150"/><stop offset=".55" stop-color="#1f7a42"/><stop offset="1" stop-color="#14592f"/></linearGradient>
+      <radialGradient id="light" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+      <filter id="turf" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .1  0 0 0 0 .3  0 0 0 0 .12  0 0 0 .55 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
       <radialGradient id="shadowG" cx="0" cy="0.5" r="1"><stop offset="0" stop-color="#05070c" stop-opacity=".72"/><stop offset="1" stop-color="#05070c" stop-opacity="0"/></radialGradient>
       <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".35" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <filter id="drop" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy=".25" stdDeviation=".3" flood-color="#000" flood-opacity=".55"/></filter>`;
     const field = el('g', { class: 'field' }, svg);
     el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, fill: '#0f4a28' }, field);
     el('rect', { x: 0, y: 0, width: PW, height: PH, fill: 'url(#grass)' }, field);
-    for (let i = 0; i < 12; i += 2) el('rect', { x: i * 5, y: 0, width: 5, height: PH, fill: 'rgba(255,255,255,.035)' }, field);
+    for (let i = 0; i < 12; i += 2) el('rect', { x: i * 5, y: 0, width: 5, height: PH, fill: 'rgba(255,255,255,.045)' }, field);
+    el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, filter: 'url(#turf)', opacity: .5 }, field);
+    el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, fill: 'url(#light)' }, field);
     const L = el('g', { class: 'lines', fill: 'none', stroke: 'rgba(255,255,255,.75)', 'stroke-width': .22 }, field);
     el('rect', { x: 0, y: 0, width: PW, height: PH }, L);
     el('line', { x1: PW / 2, y1: 0, x2: PW / 2, y2: PH }, L);
@@ -37,7 +45,38 @@
     this.top = el('g', { class: 'top' }, svg);       // players
     this.over = el('g', { class: 'over' }, svg);     // labels
     this.nodes = {};
+    if (!opts.noEdit && root.Pitch.onEdit) this.editable();
   }
+
+  // the coach can grab any player (ball, teammate, opponent) and move him; the rules are checked again on drop
+  Pitch.prototype.editable = function () {
+    const svg = this.svg; let hold = null, moved = false;
+    const pt = (e) => { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const r = q.matrixTransform(svg.getScreenCTM().inverse()); return [r.x, r.y]; };
+    const list = () => { const c = this.cur; if (!c) return []; return [[c.cn != null ? 'm' + c.cn : 'c', c.car], ...c.mates.map((m) => ['m' + m.n, m.p]), ...c.opp.map((o, i) => ['o' + i, o])]; };
+    svg.addEventListener('pointerdown', (e) => {
+      if (!this.cur || (Pitch.canEdit && !Pitch.canEdit())) return;
+      // the browser knows which player is under the finger, even on the tilted 3D board
+      const hit = e.target.closest && e.target.closest('.pl'), keys = list().map(([k]) => k);
+      hold = hit ? keys.find((k) => this.nodes[k] === hit) || null : null;
+      if (!hold) { const p = pt(e); let bd = 2.6; list().forEach(([k, q]) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd && this.nodes[k]) { bd = d; hold = k; } }); }
+      if (!hold) return;
+      const bd = svg.closest('.board'); if (bd && bd.classList.contains('tilt')) { bd.classList.add('flatnow'); bd.classList.remove('tilt'); }
+      e.preventDefault(); e.stopPropagation(); moved = false;
+      if (!this.orig) this.orig = JSON.parse(JSON.stringify(this.cur));
+      svg.setPointerCapture(e.pointerId); this.nodes[hold].classList.add('held');
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!hold) return; const p = pt(e), c = this.cur, q = [Math.max(.5, Math.min(59.5, +p[0].toFixed(1))), Math.max(.5, Math.min(39.5, +p[1].toFixed(1)))];
+      if (hold === 'c' || hold === 'm' + c.cn) { c.car = q; if (this.ballG) { this.ballG.style.transition = 'none'; this.ballG.style.transform = `translate(${q[0] + 1.25}px,${q[1] + 1.2}px)`; } } else if (hold[0] === 'm') c.mates.find((m) => 'm' + m.n === hold).p = q; else c.opp[+hold.slice(1)] = q;
+      const n = this.nodes[hold]; n.style.transition = 'none'; n.style.transform = `translate(${q[0]}px,${q[1]}px)`; moved = true;
+    });
+    const up = () => { if (!hold) return; const n = this.nodes[hold]; n.style.transition = ''; if (this.ballG) this.ballG.style.transition = ''; n.classList.remove('held'); hold = null;
+      if (moved) Pitch.onEdit(this, this.cur); };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    svg.classList.add('editable');
+  };
+  // back to the picture as it was before the coach moved anyone
+  Pitch.prototype.resetEdit = function () { const o = this.orig; this.orig = null; return o; };
 
   Pitch.prototype.frame = function (s, pad = 9) {
     if (this.full) return this.svg.setAttribute('viewBox', `-1.5 -1.5 ${PW + 3} ${PH + 3}`);
@@ -66,14 +105,24 @@
     let g = this.nodes[key];
     if (!g) {
       g = this.nodes[key] = el('g', { class: `pl ${kind}` }, this.top);
-      el('ellipse', { class: 'foot', cx: 0, cy: .9, rx: 1.25, ry: .42 }, g);
-      const t = el('g', { class: 'tok' }, g);
-      el('circle', { class: 'body', r: 1.15 }, t);
-      el('text', { class: 'num', y: .42 }, t).textContent = label ?? '';
-      if (kind === 'car') el('circle', { class: 'ball', cx: 1.05, cy: .95, r: .42 }, t);
+      el('ellipse', { class: 'foot', cx: 0, cy: 1.35, rx: 1.7, ry: .6 }, g);
+      el('ellipse', { class: 'ring', cx: 0, cy: 1.35, rx: 1.55, ry: .55 }, g);
+      const t = el('g', { class: 'tok' }, g), f = el('g', { class: 'fig', style: `animation-delay:-${(Math.random() * 2.4).toFixed(2)}s` }, t);
+      // a kid in a kit, seen from the TV camera: jersey with number, head, hair
+      el('path', { class: 'body', d: JERSEY }, f);
+      el('path', { class: 'trim', d: 'M-.75,-1.15 Q0,-.5 .75,-1.15 M-1.05,1.2 L1.05,1.2' }, f);
+      el('circle', { class: 'head', cy: -1.62, r: .56 }, f);
+      el('path', { class: 'hair', d: 'M-.56,-1.7 A.56,.56 0 0 1 .56,-1.7 Q0,-1.95 -.56,-1.7Z' }, f);
+      el('text', { class: 'num', y: .62 }, f).textContent = label ?? '';
+      if (kind === 'car') ballEl(el('g', { class: 'ball' }, t), 1.25, 1.2);
       g.style.transform = `translate(${p[0]}px,${p[1]}px) scale(.01)`;
       requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `translate(${p[0]}px,${p[1]}px)`; }));
-    } else g.style.transform = `translate(${p[0]}px,${p[1]}px)`;
+    } else {
+      // he runs when he moves: faster stride + lean, for as long as the move takes
+      const was = g._p; if (was && Math.hypot(was[0] - p[0], was[1] - p[1]) > .4) { g.classList.add('run'); clearTimeout(g._rt); g._rt = setTimeout(() => g.classList.remove('run'), 950); }
+      g.style.transform = `translate(${p[0]}px,${p[1]}px)`;
+    }
+    g._p = p.slice();
     g.classList.remove('gone'); g.dataset.keep = '1';
     return g;
   };
@@ -81,14 +130,23 @@
   // mode: 'plain' (no hints) | 'answer' (lanes, shadows, triangle) | 'lanes' (lanes only)
   Pitch.prototype.show = function (s, mode = 'plain', opt = {}) {
     for (const k in this.nodes) delete this.nodes[k].dataset.keep;
-    this.frame(opt.frameScene || s, opt.pad);
-    this.player('c', s.car, 'car', opt.carLabel ?? '');
+    if (!opt.edit) { this.orig = null; this.svg.classList.remove('edited'); }
+    this.cur = { cn: s.cn, car: s.car.slice(), mates: s.mates.filter((m) => m.n != null).map((m) => ({ n: m.n, p: m.p.slice() })), opp: s.opp.map((o) => o.slice()) };
+    if (!opt.noFrame) this.frame(opt.frameScene || s, opt.pad);
+    // s.cn: the carrier is a numbered player (he keeps his token when the ball moves on), the ball travels on its own
+    if (s.cn != null) {
+      this.player('m' + s.cn, s.car, 'mate', s.cn).classList.add('hasball');
+      if (!this.ballG) { this.ballG = el('g', { class: 'pball' }, this.top); ballEl(el('g', {}, this.ballG), 0, 0); }
+      const bp = this.ballG._p; if (bp && Math.hypot(bp[0] - s.car[0], bp[1] - s.car[1]) > .5) { this.ballG.classList.add('roll'); clearTimeout(this.ballG._rt); this.ballG._rt = setTimeout(() => this.ballG.classList.remove('roll'), 750); } this.ballG._p = s.car.slice();
+      this.ballG.style.transform = `translate(${s.car[0] + 1.25}px,${s.car[1] + 1.2}px)`; this.ballG.classList.remove('gone');
+    } else { this.player('c', s.car, 'car', opt.carLabel ?? ''); if (this.ballG) this.ballG.classList.add('gone'); }
     s.mates.forEach((m) => this.player('m' + m.n, m.p, 'mate', m.n));
     s.opp.forEach((o, i) => this.player('o' + i, o, 'opp', ''));
     (s.extra || []).forEach((m) => this.player('x' + m.n, m.p, 'mate', m.n));
-    for (const k in this.nodes) if (!this.nodes[k].dataset.keep) this.nodes[k].classList.add('gone');
+    for (const k in this.nodes) { if (!this.nodes[k].dataset.keep) this.nodes[k].classList.add('gone'); if (k !== 'm' + s.cn) this.nodes[k].classList.remove('hasball'); }
     this.under.innerHTML = ''; this.mid.innerHTML = ''; this.over.innerHTML = '';
     if (!opt.keepGhost) { this.gh.innerHTML = ''; this.zn.innerHTML = ''; }
+    (s.runs || []).forEach(([a, b]) => el('path', { class: 'runpath', d: `M${a[0]},${a[1]} Q${(a[0] + b[0]) / 2 + (b[1] - a[1]) * .3},${(a[1] + b[1]) / 2 - (b[0] - a[0]) * .3} ${b[0]},${b[1]}` }, this.gh));
     if (s.spots) for (const [k, p] of Object.entries(s.spots)) {
       const g = el('g', { class: 'spot', style: `transform:translate(${p[0]}px,${p[1]}px)` }, this.mid);
       el('circle', { r: 1.5 }, g); el('text', { y: .55 }, g).textContent = k;
