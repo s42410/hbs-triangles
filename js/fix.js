@@ -15,7 +15,7 @@
     return Math.min(b.ang - R.MIN_ANG, depth * 6, dist * 4);
   }
 
-  function fix(s) {
+  function fix(s, deep) {
     if (T.judge(s).tri) return null;
     let best = null;
     s.mates.forEach((m, i) => {
@@ -27,7 +27,7 @@
         if (!best || cost < best.cost) best = { i, n: m.n, from: m.p, to: p.map((v) => +v.toFixed(1)), cost, r };
       }
     });
-    if (!best) return fix2(s);
+    if (!best) return deep ? null : fix2(s);
     best.scene = withMate(s, best.i, best.to);
     best.say = say(best.from, best.to);
     return best;
@@ -41,7 +41,7 @@
         if (inside(p) && free(p, s, i) && T.option(s.car, p, s.opp).ok) open = p.map((v) => +v.toFixed(1));
       }
       if (!open) continue;
-      const s1 = withMate(s, i, open), f = fix(s1);
+      const s1 = withMate(s, i, open), f = fix(s1, true);
       if (f && f.i !== i) return { ...f, first: { i, n: m.n, from: m.p, to: open, say: say(m.p, open) }, from: f.from };
     }
     return null;

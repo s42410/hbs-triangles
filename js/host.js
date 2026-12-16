@@ -267,10 +267,50 @@
   }
   // ---------- real footage of pro teams: the official video, embedded (not downloaded) ----------
   function renderClip(s) {
-    const src = `https://www.youtube-nocookie.com/embed/${s.yt}?start=${s.start || 0}${s.end ? '&end=' + s.end : ''}&autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1`;
+    const yt = `https://www.youtube-nocookie.com/embed/${s.yt}?start=${s.start || 0}${s.end ? '&end=' + s.end : ''}&autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1`;
     view.innerHTML = `<div class="clipw"><div class="head"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p class="lead">${s.s || ''}</p>
         <ul class="watch">${(s.watch || []).map((w, k) => `<li style="--d:${300 + k * 140}ms"><b>${k + 1}</b>${w}</li>`).join('')}</ul><p class="pronote">${s.src || ''}</p></div>
-      <div class="board clipb"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></div>`;
+      <div class="board clipb" id="cb"></div></div>`;
+    const box = $('#cb'), me = st.i, local = `media/pro/${s.yt.replace(/^-/, '_')}.mp4`;
+    // on the coach's computer the downloaded clip plays with telestration; online, the official YouTube video
+    fetch(local, { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; if (st.i === me) proPlayer(box, local, s); })
+      .catch(() => { if (st.i === me) box.innerHTML = `<iframe src="${yt}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`; });
+  }
+  // the pro clip: plays, freezes on each key moment, draws rings / lanes / the triangle / pass path, counts passes, plays on
+  function proPlayer(box, src, s) {
+    const K = (window.PRO_MARKS || {})[s.yt] || [];
+    box.innerHTML = `<div class="film pro" id="film"><div class="fzoom"><video muted playsinline preload="auto" src="${src}"></video><svg class="pmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div>
+      <div class="pcount"><b id="pcn">0</b><span>מסירות</span></div><div class="pcap" id="pcap"></div><button class="replay" id="prp" title="שוב">↻</button></div>`;
+    const v = box.querySelector('video'), svg = box.querySelector('.pmk'), cap = $('#pcap'), cn = $('#pcn'), me = st.i;
+    const X = (p) => p[0] * 1600, Y = (p) => p[1] * 900;
+    let k = 0, frozen = false, passes = 0;
+    const NS = 'http://www.w3.org/2000/svg', mk = (t, a, par = svg) => { const e = document.createElementNS(NS, t); for (const n in a) e.setAttribute(n, a[n]); par.appendChild(e); return e; };
+    function draw(m) {
+      svg.innerHTML = '';
+      const L = (a, b, cls, d) => { const l = mk('line', { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), class: cls }); const len = Math.hypot(X(b) - X(a), Y(b) - Y(a)); l.style.setProperty('--L', len); l.style.animationDelay = d + 's'; return l; };
+      if (m.tri) { const pts = m.tri.map((p) => X(p) + ',' + Y(p)).join(' '); mk('polygon', { points: pts, class: 'ptri' }); }
+      (m.lanes || []).forEach((q, i) => L(m.car, q, 'plane', .15 + i * .12));
+      (m.pass || []).forEach((pp, i) => { const l = L(pp[0], pp[1], 'ppass', .2 + i * .35); mk('circle', { cx: X(pp[1]), cy: Y(pp[1]), r: 10, class: 'pdot', style: `animation-delay:${.55 + i * .35}s` }); });
+      (m.run || []).forEach((pp, i) => L(pp[0], pp[1], 'prun', .3 + i * .2));
+      (m.rings || []).forEach((q, i) => { const g = mk('g', { class: 'pring', style: `animation-delay:${i * .08}s` }); mk('ellipse', { cx: X(q), cy: Y(q) + 6, rx: 34, ry: 13 }, g); });
+      if (m.car) { const g = mk('g', { class: 'pring car' }); mk('ellipse', { cx: X(m.car), cy: Y(m.car) + 6, rx: 40, ry: 15 }, g); }
+      (m.labels || []).forEach(([q, t]) => { const e = mk('text', { x: X(q), y: Y(q) - 46, class: 'plab' }); e.textContent = t; });
+    }
+    function step() {
+      if (st.i !== me) return; if (frozen) return requestAnimationFrame(step);
+      const m = K[k];
+      if (m && v.currentTime >= m.t) {
+        frozen = true; v.pause(); v.currentTime = m.t; k++;
+        if (m.passes != null) { passes = m.passes; cn.textContent = passes; cn.parentNode.classList.add('on', 'bump'); setTimeout(() => cn.parentNode.classList.remove('bump'), 400); }
+        draw(m); box.querySelector('.film').classList.add('marked');
+        cap.innerHTML = `<b>${m.h}</b>${m.s ? `<span>${m.s}</span>` : ''}`; cap.classList.add('on'); (m.tri ? SND.lock : SND.reveal)();
+        setTimeout(() => { if (st.i !== me) return; box.querySelector('.film').classList.remove('marked'); cap.classList.remove('on'); frozen = false; v.play().catch(() => {}); }, (m.hold || 3.2) * 1000);
+      }
+      requestAnimationFrame(step);
+    }
+    v.addEventListener('seeked', () => { if (!frozen) { k = K.findIndex((m) => m.t >= v.currentTime - .05); if (k < 0) k = K.length; } });
+    $('#prp').onclick = (e) => { e.stopPropagation(); k = 0; passes = 0; cn.textContent = 0; frozen = false; v.currentTime = 0; v.play().catch(() => {}); };
+    v.addEventListener('loadedmetadata', () => { v.play().catch(() => {}); requestAnimationFrame(step); }, { once: true });
   }
 
   // a live question
@@ -322,6 +362,7 @@
     st.deadline = Date.now() + st.qtime; st.phase = 'ask'; st.lastTick = null; updateAnswered(); sync();
     const tf = $('#tf'), C = 2 * Math.PI * 52; tf.style.strokeDasharray = C;
     st.timer = setInterval(() => {
+      if (!$('#tt')) return clearInterval(st.timer);
       const left = Math.max(0, st.deadline - Date.now()); $('#tt').textContent = Math.ceil(left / 1000); tf.style.strokeDashoffset = C * (1 - left / st.qtime);
       if (left < 5500 && left > 0 && Math.ceil(left / 1000) !== st.lastTick) { st.lastTick = Math.ceil(left / 1000); SND.tick(); $('.timer').classList.add('hot'); }
       if (!left) reveal();
