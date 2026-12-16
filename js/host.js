@@ -23,7 +23,7 @@
   // ---------- live link ----------
   const net = new NET.Host(onMsg, (code, err) => {
     if (!code) { $('#joinchip').classList.add('off'); $('#joinchip b').textContent = 'בלי טלפונים'; render(); return; }
-    st.code = code; st.url = new URL('join.html?c=' + code, location.href).href;
+    st.code = code; st.url = new URL('join.html?c=' + code, /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname) || location.protocol === 'file:' ? 'https://s42410.github.io/hbs-triangles/' : location.href).href;   // phones can't open the coach's localhost: send them to the public join page (same PeerJS code)
     $('#joinchip b').textContent = code; render();
   }, () => updateCount());
   function onMsg(cid, d) {
@@ -371,6 +371,7 @@
   function updateAnswered() { const e = $('#ans'); if (!e) return; const n = [...st.players.values()].filter((p) => p.ans[st.qNo] != null).length; e.textContent = st.players.size ? `ענו ${n} מתוך ${st.players.size}` : ''; }
   function reveal() {
     if (st.phase !== 'ask') return; clearInterval(st.timer); st.phase = 'rev'; SND.reveal(); view.classList.add('revealed');
+    { const o = $('#opts'), ex = $('#ex'); if (o && ex && o.querySelector('.opt')) o.appendChild(ex); }   // the explanation sits under the answers, never on them
     const s = st.q, cnt = s.opts.map(() => 0), sc = s.sc ? SCENES[s.sc] : null;
     st.players.forEach((p) => {
       const a = p.ans[st.qNo]; if (!a) { p.streak = 0; return; }
@@ -464,9 +465,25 @@
   function marks(M) {
     const P = (o) => [o.x * 1600, o.y * 900], c = P(M.carrier), open = M.mates.filter((m) => m.role === 'open');
     const f = (v) => v.toFixed(1), d2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const ring = (p, cls, r, delay, label) => `<g class="tring ${cls}" transform="translate(${f(p[0])},${f(p[1])})" style="--dl:${delay}ms">
-        <ellipse class="tr-glow" rx="${r * 1.25}" ry="${r * .42}"/><ellipse class="tr-base" rx="${r}" ry="${r * .34}"/>
-        <ellipse class="tr-spin" rx="${r * 1.18}" ry="${r * .4}"/>${label ? `<g class="tchip" transform="translate(0,${cls === 'ghost' ? r * .34 + 18 : -r * .34 - 92})">${cls === 'ghost' ? '' : `<line y1="40" y2="${r * .34 + 92 - 8}"/>`}<rect x="-${label.length * 11 + 26}" y="-6" width="${label.length * 22 + 52}" height="50" rx="25"/><text y="29">${label}</text></g>` : ''}</g>`;
+    // rings now; labels are collected and placed last, at constant size (the clip zooms by z) and never on top of each other
+    const LB = [], Z = M._z || 1, k = 1.5 / Z;
+    // the part of the 1600x900 frame that is on screen after the zoom
+    const V = { x0: (Number.isFinite(M._ox) ? M._ox : .5) * 1600 * (1 - 1 / Z), y0: (Number.isFinite(M._oy) ? M._oy : .5) * 900 * (1 - 1 / Z) }; V.x1 = V.x0 + 1600 / Z; V.y1 = V.y0 + 900 / Z;
+    const ring = (p, cls, r, delay, label) => { if (label) LB.push({ p, cls, r, delay, label });
+      return `<g class="tring ${cls}" transform="translate(${f(p[0])},${f(p[1])})" style="--dl:${delay}ms">
+        <ellipse class="tr-glow" rx="${r * 1.25}" ry="${r * .42}"/><ellipse class="tr-base" rx="${r}" ry="${r * .34}"/><ellipse class="tr-spin" rx="${r * 1.18}" ry="${r * .4}"/></g>`; };
+    const labels = () => { const placed = [];
+      return LB.sort((a, b) => a.p[1] - b.p[1]).map((L) => {
+        const w = (L.label.length * 20 + 56) * k, hh = 52 * k, ghost = L.cls === 'ghost', base = L.p[1] + (ghost ? 1 : -1) * (L.r * .34 + 10);
+        let cy = ghost ? base + 50 * k : base - 76 * k;
+        const hit = (y) => placed.find((q) => Math.abs(q.x - L.p[0]) < (q.w + w) / 2 + 8 * k && Math.abs(q.y - y) < (q.h + hh) / 2 + 6 * k);
+        let flip = ghost; if (!ghost && cy - hh / 2 < V.y0 + 8 * k) { flip = true; cy = L.p[1] + L.r * .34 + 10 + 50 * k; }
+        for (let n = 0; n < 8 && hit(cy); n++) cy += (flip ? 1 : -1) * (hh + 8 * k);
+        const lx = Math.min(V.x1 - w / 2 - 8 * k, Math.max(V.x0 + w / 2 + 8 * k, L.p[0]));
+        placed.push({ x: lx, y: cy, w, h: hh });
+        const tip = flip ? cy - hh / 2 : cy + hh / 2, base2 = flip ? L.p[1] + L.r * .34 + 10 : base;
+        return `<g class="tring ${L.cls} lbl" style="--dl:${L.delay + 150}ms"><line class="tlead" x1="${f(L.p[0])}" y1="${f(base2)}" x2="${f(lx)}" y2="${f(tip)}" style="stroke-width:${f(3 * k)}"/>
+          <g class="tchip" transform="translate(${f(lx)},${f(cy)}) scale(${k.toFixed(3)})"><rect x="${-(L.label.length * 10 + 28)}" y="-26" width="${L.label.length * 20 + 56}" height="52" rx="26"/><text y="10">${L.label}</text></g></g>`; }).join(''); };
     let defs = `<defs>
       <filter id="tglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
       <radialGradient id="tspot"><stop offset=".55" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient>
@@ -503,12 +520,12 @@
     if (!M.tri && M.fix_to) { const mv = M.mates.reduce((b, m) => (m.role === 'open' || m.role === 'run' ? b : !b || Math.hypot(m.x - M.fix_to.x, m.y - M.fix_to.y) < Math.hypot(b.x - M.fix_to.x, b.y - M.fix_to.y) ? m : b), null) || M.mates[0], a = P(mv), b = P(M.fix_to);
       const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * .25, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * .25;
       h += `<g class="tfix"><path d="M${f(a[0])},${f(a[1])} Q${f(mx)},${f(my)} ${f(b[0])},${f(b[1])}" marker-end="url(#tarrowW)"/>${ring(b, 'ghost', 54, 1800, 'לכאן!')}</g>`; }
-    return defs + h;
+    return defs + h + labels();
   }
   async function revealFilm(q) {
     const M = MOMENTS[q.m], f = $('#film'), svg = f.querySelector('.fmk'), me = st.i;
     if (q.mode === 'pick') return revealFilmPick(q, M, f, svg);
-    svg.innerHTML = marks(M); f.classList.add('marked');
+    svg.innerHTML = marks({ ...M, _z: +f.style.getPropertyValue('--z') || 1, _ox: parseFloat(f.style.getPropertyValue('--ox')) / 100, _oy: parseFloat(f.style.getPropertyValue('--oy')) / 100 }); f.classList.add('marked');
     const RN = M.slow || M.rule === 'dribble' ? [4, '1–2 נגיעות'] : TRI.RULE[M.rule];
     f.querySelector('.rulechip')?.remove();
     if (M.rule) f.insertAdjacentHTML('beforeend', M.tri && !M.slow ? '<div class="rulechip ok"><b>✓</b>כל 4 הכללים</div>' : RN ? `<div class="rulechip"><b>${M.slow ? '!' : RN[0]}</b>${RN[1]}</div>` : '');

@@ -2,7 +2,10 @@
 (function (root) {
   const yn = ['יש משולש', 'אין משולש'];
   // real moments from our games (js/moments.js). Every other one: "predict what happens", or "is there a triangle?"
-  const MM = root.MOMENTS ? Object.keys(root.MOMENTS) : [];
+  const ALLM = root.MOMENTS ? Object.keys(root.MOMENTS) : [];
+  // "too many touches" moments get their own round in the touches chapter; the rest feed the other film slots
+  const SLOW = ALLM.filter((m) => root.MOMENTS[m].slow || root.MOMENTS[m].rule === 'dribble');
+  const MM = ALLM.filter((m) => !SLOW.includes(m));
   // roles on a real moment: open · shadow (behind an opponent) · marked (opponent on him) · far · close · line · run (moving: overlap / run – good)
   const RULE_OPT = { tri: 'יש משולש!', shadow: 'מתחבא בצל של יריב', marked: 'יריב צמוד עליו', line: 'בקו ישר', flat: 'כולם בשורה', close: 'צמודים מדי', far: 'רחוק מדי', dribble: 'כדרר במקום למסור' };
   const ORDER = ['tri', 'dribble', 'shadow', 'marked', 'line', 'flat', 'close', 'far'];
@@ -149,6 +152,8 @@
     { t: 'q', kind: 'yn', sc: 'd1', h: '4 עם הכדור. מה עושים?', opts: ['למסור', 'להוביל קדימה'], ans: 1, ex: { h: 'להוביל קדימה!', s: 'שני החברים שמורים, ולפניו שטח ריק ענק. מובילים קדימה – עד שיריב יוצא, ואז מוסרים.' } },
     { t: 'q', kind: 'yn', sc: 'd3', h: '7 באגף, ליד הרחבה שלהם. מה עושים?', opts: ['למסור אחורה', 'לעבור אותו'], ans: 1, ex: { h: 'לעבור אותו!', s: 'לבד מול יריב אחד, באגף, ליד השער שלהם – זה המקום לכדרר! גם אם לא הצליח, החלטה טובה.' } },
     { t: 'q', kind: 'yn', sc: 'd4', h: '2 בחצי שלנו, יריב לוחץ. מה עושים?', opts: ['למסור', 'לעבור אותו'], ans: 0, ex: { h: 'למסור!', s: 'בחצי שלנו לא מסתכנים. 4 פתוח – מסירה פשוטה. איבוד כאן = גול ליריב.' } },
+    { t: 'chapter', n: '!', kick: 'מהמשחקים שלנו', h: 'כמה נגיעות הוא לקח?', s: 'היה חבר פתוח? כמה נגיעות הוא לקח? מה היה קורה עם מסירה מהירה?' },
+    ...SLOW.map((m) => { const M = root.MOMENTS[m]; return MODES.touch.ok(M) ? { t: 'q', kind: 'film', m, ...MODES.touch.q(m) } : oneQ(m); }),
     ...rulesRound(0),
     { t: 'q', kind: 'where', sc: 'q_where', h: 'לאן 8 צריך לרוץ?', opts: ['א', 'ב', 'ג', 'ד'] },
     { t: 'q', kind: 'drag', sc: 'q_drag2', h: '9 צמוד מדי. תזיזו את 9 ו-11 – תבנו משולש!', opts: [] },

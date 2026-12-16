@@ -766,3 +766,16 @@ body.phone{min-height:100%;background:radial-gradient(600px 400px at 100% 0,rgba
 .pcap.on{transform:none}.pcap b{font:900 40px/1.1 Heebo}.pcap span{font:500 26px Heebo;color:#c9ced8}
 .clipb:has(.film.pro){container-type:size;display:grid;place-items:center}
 .clipb .film.pro{position:relative;inset:auto;width:min(100cqw,calc(100cqh * 16 / 9));height:auto;aspect-ratio:16/9}
+/* v7.2 labels: own layer, constant size, leader lines */
+.tring.lbl{animation:lblin .45s var(--dl,0ms) cubic-bezier(.23,1,.32,1) both}
+@keyframes lblin{from{opacity:0}}
+.tlead{stroke:var(--rc);opacity:.85}
+.tring.lbl .tchip rect{fill:rgba(6,9,16,.92);stroke:var(--rc);stroke-width:3.5;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+.tring.lbl.ok .tchip rect{fill:#0f3d26}.tring.lbl.no .tchip rect{fill:#4a0f14}.tring.lbl.car .tchip rect{fill:#3d3008}
+/* reveal: the right answer stays big, wrong ones fold away, the explanation gets the room */
+.v-q.revealed .opts{justify-content:flex-start}
+.v-q.revealed .opt.wrong{min-height:58px;font-size:24px;opacity:.38;transition:min-height .45s cubic-bezier(.23,1,.32,1),font-size .45s cubic-bezier(.23,1,.32,1),opacity .4s}
+.v-q.revealed .opt.wrong .cnt{font-size:22px}
+.v-q .opts .explain{position:relative;inset:auto;width:auto;max-width:none;margin:8px 0 0;flex:1 1 auto;min-height:0;overflow:hidden;z-index:1}
+.v-q .opts .explain span{font-size:24px;line-height:1.38}
+.v-q .opts .explain b{font-size:34px}
