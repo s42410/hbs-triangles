@@ -7,6 +7,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+// rigged athlete with real motion-captured idle / walk / run (three.js example model, Mixamo rig)
+const ATHLETE = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/Xbot.glb';
 
 const SHOW = { lobby: 1, title: 1, chapter: 1, podium: 1, end: 1 };
 const W = 1920, H = 1080, RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -110,16 +114,38 @@ function init() {
     // a soft ring under each player
     const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40), new THREE.MeshBasicMaterial({ color: shirt === 0xd8202c ? 0xff3b47 : 0x4d86ff, transparent: true, opacity: .0, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = .02; P.add(ring);
-    scene.add(P); return Object.assign(P, { legs, arms, ring, run: 0, to: new THREE.Vector3(), face: 0 });
+    scene.add(P); return Object.assign(P, { legs, arms, ring, run: 0, to: new THREE.Vector3(), face: 0, shirt, n });
   }
   const reds = [player(0xd8202c, 0xd8202c, '8'), player(0xd8202c, 0xd8202c, '6'), player(0xd8202c, 0xd8202c, '10')];
   const blue = player(0x2f5fd8, 0x1d2c55, '5'), blue2 = player(0x2f5fd8, 0x1d2c55, '9');
+
+  // swap the simple figures for the rigged athlete once it loads (the simple ones stay if it fails)
+  new GLTFLoader().load(ATHLETE, (g) => {
+    const clip = (n) => g.animations.find((a) => a.name === n);
+    [...reds, blue, blue2].forEach((P) => {
+      const m = SkeletonUtils.clone(g.scene); m.scale.setScalar(.8);   // ~1.45 m: a 10-year-old
+      m.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+        o.material = o.material.clone();
+        if (/Joints/.test(o.material.name)) o.material.color.set(P.shirt === 0xd8202c ? 0xf2f2f2 : 0x1d2c55);
+        else { o.material.color.set(P.shirt); o.material.roughness = .55; o.material.metalness = 0; } });
+      const spine = m.getObjectByName('mixamorig:Spine2');
+      if (spine && P.n) { const num = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ map: numTex(P.n, '#ffffff'), transparent: true, depthWrite: false }));
+        num.position.set(0, 6, -13); num.rotation.y = Math.PI; spine.add(num); }
+      P.children.forEach((c) => { if (c !== P.ring) c.visible = false; });
+      P.add(m);
+      const mx = new THREE.AnimationMixer(m), A = { idle: mx.clipAction(clip('idle')), walk: mx.clipAction(clip('walk')), run: mx.clipAction(clip('run')) };
+      Object.values(A).forEach((a) => { a.play(); a.setEffectiveWeight(0); }); A.idle.setEffectiveWeight(1);
+      mx.setTime(Math.random() * 3);
+      P.rig = { mx, A };
+    });
+  }, undefined, (e) => console.warn('athlete model not loaded, keeping simple players', e));
 
   // ---------- the ball ----------
   const ballTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fafafa'; g.fillRect(0, 0, 256, 128);
     g.fillStyle = '#151515'; for (let i = 0; i < 12; i++) { const x = (i % 6) * 44 + (i > 5 ? 22 : 0) + 10, y = i > 5 ? 92 : 34; g.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; g.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); } g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.2, 24, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: .4 })); ball.castShadow = true; scene.add(ball);
+  const BR = .105; let flightT = .8;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 24, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: .4 })); ball.castShadow = true; scene.add(ball);
 
   // ---------- the triangle on the grass + the pass lane ----------
   const triMat = new THREE.MeshBasicMaterial({ color: 0xff4a55, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -143,7 +169,7 @@ function init() {
     blue.to.copy(c).add(new THREE.Vector3(.5, 0, .6)); blue2.to.copy(vec(S[2])).add(new THREE.Vector3(5, 0, -3));
     if (instant) { blue.position.copy(blue.to); blue2.position.copy(blue2.to); }
   }
-  place(0, true); ball.position.copy(reds[0].position).add(new THREE.Vector3(.4, .2, 0));
+  place(0, true); ball.position.copy(reds[0].position).add(new THREE.Vector3(.4, BR, 0));
 
   // ---------- post: bloom on lights / lines ----------
   const comp = new EffectComposer(renderer); comp.setPixelRatio(1); comp.setSize(W, H);
@@ -206,8 +232,20 @@ function init() {
 
   function animPlayer(P, dt, target) {
     const d = P.to.clone().sub(P.position); d.y = 0; const dist = d.length();
-    const sp = Math.min(dist, 5.2 * dt); if (dist > .02) P.position.add(d.normalize().multiplyScalar(sp));
-    P.run += (dist > .15 ? 1 : 0 - P.run) * Math.min(1, dt * 6);
+    const want = dist > 2 ? 5 : dist > .15 ? Math.max(1.2, dist * 2.2) : 0;   // m/s: sprint, then ease into the spot
+    P.v = (P.v || 0) + (want - (P.v || 0)) * Math.min(1, dt * 4);
+    const sp = Math.min(dist, P.v * dt); const dir = d.clone().normalize(); if (dist > .02) P.position.add(dir.clone().multiplyScalar(sp));
+    P.run += ((P.v > .3 ? 1 : 0) - P.run) * Math.min(1, dt * 6);
+    if (P.rig) {
+      const { A, mx } = P.rig, r = Math.min(1, Math.max(0, (P.v - 1.6) / 2.4)), w = P.v < .25 ? 0 : 1;
+      A.idle.setEffectiveWeight(1 - w); A.walk.setEffectiveWeight(w * (1 - r)); A.run.setEffectiveWeight(w * r);
+      A.run.timeScale = .8 + P.v * .1; A.walk.timeScale = .9 + P.v * .25; mx.update(dt);
+      P.position.y = 0;
+      const tx = P.v > .6 ? P.position.x + dir.x : target.x, tz = P.v > .6 ? P.position.z + dir.z : target.z;
+      const f = Math.atan2(tx - P.position.x, tz - P.position.z);
+      let df = f - P.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); P.rotation.y += df * Math.min(1, dt * 7);
+      return;
+    }
     const ph = clock * 11;
     P.legs[0].rotation.x = Math.sin(ph) * .8 * P.run; P.legs[1].rotation.x = -Math.sin(ph) * .8 * P.run;
     P.arms[0].rotation.x = -Math.sin(ph) * .7 * P.run; P.arms[1].rotation.x = Math.sin(ph) * .7 * P.run;
@@ -216,21 +254,26 @@ function init() {
     let df = f - P.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); P.rotation.y += df * Math.min(1, dt * 6);
   }
 
+  // a size-4 ball (r = 0.105 m) rolls without slipping: turn it by distance / radius around the axis across its path
+  function rollBall(a, b) { const d = b.clone().sub(a); d.y = 0; const L = d.length(); if (L < 1e-5) return;
+    const axis = new THREE.Vector3(d.z, 0, -d.x).normalize(); ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, L / BR)); }
   function play(dt) {
     tPhase += dt;
     const all = [...reds, blue, blue2];
     if (phase === 'hold' && tPhase > 1.5) {          // pass to the next corner of the triangle
-      const next = (owner + 1 + (step % 2)) % 3; from.copy(ball.position); toV.copy(reds[next].position).add(new THREE.Vector3(0, .2, 0));
+      const next = (owner + 1 + (step % 2)) % 3; from.copy(ball.position); from.y = BR;
+      const rc = reds[next]; toV.copy(rc.position).add(new THREE.Vector3(Math.sin(rc.rotation.y) * .35, 0, Math.cos(rc.rotation.y) * .35)); toV.y = BR;
+      flightT = Math.max(.55, from.distanceTo(toV) / 10.5);   // ~10 m/s pass, slowing as it rolls
       owner = next; flight = 0; phase = 'fly'; tPhase = 0;
     } else if (phase === 'fly') {
-      flight = Math.min(1, flight + dt / .85);
-      const e = flight < .5 ? 2 * flight * flight : 1 - Math.pow(-2 * flight + 2, 2) / 2;
-      ball.position.lerpVectors(from, toV, e); ball.position.y = .2 + Math.sin(flight * Math.PI) * 1.1;
-      ball.rotation.x += dt * 14; ball.rotation.z += dt * 6;
+      flight = Math.min(1, flight + dt / flightT);
+      const e = 1 - Math.pow(1 - flight, 1.7), prev = ball.position.clone();   // rolling ball loses speed on grass
+      ball.position.lerpVectors(from, toV, e); ball.position.y = BR;
+      rollBall(prev, ball.position);
       setEdge(lane, from, toV); laneMat.opacity = Math.sin(flight * Math.PI) * .85;
       if (flight >= 1) { phase = 'move'; tPhase = 0; laneMat.opacity = 0; step++; if (step % shapes.length === 0) { place(0, false); } else place(step, false); }
     } else if (phase === 'move' && tPhase > 1.7) { phase = 'hold'; tPhase = 0; }
-    if (phase !== 'fly') { const o = reds[owner]; ball.position.lerp(o.position.clone().add(new THREE.Vector3(Math.sin(o.rotation.y) * .45, .2, Math.cos(o.rotation.y) * .45)), Math.min(1, dt * 8)); }
+    if (phase !== 'fly') { const o = reds[owner], prev = ball.position.clone(); ball.position.lerp(o.position.clone().add(new THREE.Vector3(Math.sin(o.rotation.y) * .38, 0, Math.cos(o.rotation.y) * .38)), Math.min(1, dt * 8)); ball.position.y = BR; rollBall(prev, ball.position); }
     all.forEach((P, i) => { P.pid = i; animPlayer(P, dt, P === reds[owner] ? reds[(owner + 1) % 3].position : ball.position); });
     // the triangle glows when all three have arrived (hold), fades while they move
     triOn += ((phase === 'hold' || phase === 'fly' ? 1 : 0) - triOn) * Math.min(1, dt * 3);
