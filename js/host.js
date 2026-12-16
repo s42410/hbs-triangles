@@ -242,7 +242,7 @@
         <div class="hudc" id="hud"></div><div class="stamp" id="stamp"></div><div class="cdots" id="sd"></div>
         <button class="replay" id="rp" title="שוב">↻</button></div></div>`;
     st.pitch = new Pitch($('#pw')); $('#rp').onclick = (e) => { e.stopPropagation(); st.step = 0; storyBeat(); };
-    requestAnimationFrame(() => requestAnimationFrame(() => view.querySelector('.board').classList.add('tilt')));
+    requestAnimationFrame(() => requestAnimationFrame(() => view.querySelector('.board')?.classList.add('tilt')));
     storyBeat();
   }
   function storyBeat() {
