@@ -987,3 +987,11 @@ body.phone{background:
 .opt.right .ofaces{margin-inline-end:64px}
 .gs .qh{animation:none}
 .qh .w{display:inline-block}
+
+/* ===== v9 · 3D night stadium (js/stage3d.js) behind lobby / title / chapters / podium / end ===== */
+.st3d{position:absolute;inset:0;width:1920px;height:1080px;z-index:0;opacity:0;pointer-events:none;display:block}
+.st3d-shade{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;
+  background:linear-gradient(270deg,rgba(3,12,8,.88) 0%,rgba(3,12,8,.55) 38%,transparent 62%),linear-gradient(0deg,rgba(3,12,8,.85),transparent 26%),linear-gradient(180deg,rgba(3,12,8,.6),transparent 18%)}
+body[data-v3=lobby] .st3d-shade,body[data-v3=podium] .st3d-shade,body[data-v3=end] .st3d-shade{background:radial-gradient(70% 70% at 50% 50%,rgba(3,12,8,.35),rgba(3,12,8,.85))}
+.view{z-index:1}
+.has3d .v-title .bigtri,.has3d .chap .ctri{opacity:.0}
