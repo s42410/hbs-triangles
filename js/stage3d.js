@@ -10,7 +10,6 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 // night sky light for reflections (Poly Haven, CC0)
 const NIGHT_HDR = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/moonless_golf_1k.hdr';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -24,7 +23,7 @@ const app = document.getElementById('app'), bg = app.querySelector('.bg');
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { console.warn('3D off:', e); }
-if (renderer) init();
+if (renderer && localStorage.getItem('tri-3d') !== 'off' && !/[?&]no3d/.test(location.search)) init();
 
 function init() {
   renderer.setPixelRatio(1); renderer.setSize(W, H, false);
@@ -33,6 +32,10 @@ function init() {
   const cv = renderer.domElement; cv.className = 'st3d'; bg.after(cv);
   const shade = document.createElement('div'); shade.className = 'st3d-shade'; cv.after(shade);
   document.body.classList.add('has3d');
+  // too slow even at the lowest quality (or the coach pressed 3): the 3D goes away for good, the 2D look stays
+  let dead = false;
+  function off3d(keep = true) { dead = true; running = false; want = 0; cv.remove(); shade.remove(); document.body.classList.remove('has3d'); if (keep) try { localStorage.setItem('tri-3d', 'off'); } catch (e) {} }
+  addEventListener('keydown', (e) => { if (e.key === '3') { if (dead) { localStorage.removeItem('tri-3d'); location.reload(); } else off3d(true); } });
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030c08);
@@ -466,7 +469,6 @@ function init() {
   // ---------- post: bloom on lights / lines ----------
   const comp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { samples: 4, type: THREE.HalfFloatType })); comp.setPixelRatio(1); comp.setSize(W, H);
   comp.addPass(new RenderPass(scene, cam));
-  const bokeh = new BokehPass(scene, cam, { focus: 30, aperture: .0012, maxblur: .006 }); comp.addPass(bokeh);
   const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), .6, .5, .92); comp.addPass(bloom);
   comp.addPass(new OutputPass());
   // broadcast look: soft vignette + a little film grain
@@ -487,6 +489,7 @@ function init() {
   };
   let tvx = 0, mode = null, vis = 0, want = 0, ang = 0, camR = 30, camH = 10, camShift = 0, look = new THREE.Vector3(), chapN = 1;
   function setMode(t) {
+    if (dead) return;
     const on = !!SHOW[t] && !RM_OFF; want = on ? 1 : 0;
     if (!on) return;
     if (t === 'chapter') { const n = parseInt(document.querySelector('.chap .cnum')?.textContent) || 1; chapN = n; }
@@ -503,7 +506,7 @@ function init() {
   const perf = { t: 0, n: 0, lv: 0, done: false };
   function loop() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
   function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+    const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; clock += dt;
     vis += (want - vis) * Math.min(1, dt * 3.2); cv.style.opacity = (vis * (+cv.style.getPropertyValue('--dim') || 1)).toFixed(3); shade.style.opacity = vis.toFixed(3);
     if (want === 0 && vis < .01) { running = false; cv.style.opacity = 0; return; }
     if (document.hidden) { running = false; return; }
@@ -525,14 +528,15 @@ function init() {
     // crowd, flags, LED boards, film grain: all driven by time
     if (!RM) { crowdU.uTime.value = clock; boards.forEach((t) => (t.offset.x = (clock * .035) % 1)); cornerFlags.forEach((f, i) => (f.rotation.y = Math.sin(clock * 3 + i) * .35)); }
     grade.uniforms.uT.value = clock % 10; celebrate(dt);
-    bokeh.uniforms.focus.value = cam.position.distanceTo(look); bokeh.enabled = perf.lv === 0 && !(window.STAGE3D && STAGE3D.noDof);
     comp.render(dt);
     // weak laptop on the projector? render smaller (CSS scales it up) and keep it smooth
-    perf.t += dt; perf.n++;
-    if (perf.t > 2 && !perf.done) { const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
-      if (fps < 42 && perf.lv < 2) { perf.lv++; const k = perf.lv === 1 ? .72 : .5; renderer.setSize(W * k, H * k, false); comp.setSize(W * k, H * k);
-        bokeh.enabled = false; if (perf.lv === 2) { renderer.shadowMap.enabled = false; bloom.enabled = false; } }
-      else perf.done = perf.lv > 0 || fps >= 42; }
+    // a hidden / covered window pauses frames – that is not a slow laptop: don't count it
+    if (document.hidden || raw > .25) { perf.t = 0; perf.n = 0; } else { perf.t += raw; perf.n++; }
+    if (perf.t > 2) { const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+      if (fps < 40 && perf.lv < 3) { perf.lv++;
+        if (perf.lv <= 2) { const k = perf.lv === 1 ? .72 : .5; renderer.setSize(W * k, H * k, false); comp.setSize(W * k, H * k); }
+        if (perf.lv === 2) { renderer.shadowMap.enabled = false; bloom.enabled = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+        if (perf.lv === 3) { off3d(false); return; } } }
     requestAnimationFrame(frame);
   }
 

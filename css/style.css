@@ -998,3 +998,7 @@ body[data-v3=lobby] .st3d-shade,body[data-v3=podium] .st3d-shade,body[data-v3=en
 /* position under each teammate on the teaching pitch (coach 16.12: positions, not bare numbers) */
 .pl .role{font:800 1.05px Heebo;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:rgba(4,20,12,.85);stroke-width:.32px;stroke-linejoin:round;pointer-events:none}
 .board.tilt .pl .role{font-size:1.2px}
+/* v14: a silent YouTube clip – nothing on it can be clicked (so it can't be un-muted) */
+.clipb { position: relative; }
+.clipb .ytcover { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+.clipb iframe { pointer-events: none; }

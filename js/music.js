@@ -9,6 +9,8 @@
   let ac, out, bus, verb, dly, on = localStorage.getItem('tri-music') !== 'off', mood = 'off', song = null, step = 0, bar = 0, next = 0, noise;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const VOL = { groove: .5, calm: .26, tense: .44, hurry: .5, party: .58 };
+  // coach 16.12: a bit quieter. Four levels (− / + keys, or the ♪ button cycles), default the second
+  const LEVELS = [.2, .4, .65, 1]; let lvl = Math.min(3, Math.max(0, +(localStorage.getItem('tri-vol') ?? 1)));
   const Q = { m: [0, 3, 7, 10], M: [0, 4, 7, 11], d: [0, 4, 7, 10], s: [0, 5, 7, 10] };
   const PENTA = [0, 3, 5, 7, 10], MAJP = [0, 2, 4, 7, 9];
 
@@ -172,7 +174,7 @@
     const was = mood; mood = m;
     if (m === 'off') { if (ac) out.gain.setTargetAtTime(0, ac.currentTime, .25); return; }
     init(); if (ac.state === 'suspended') ac.resume();
-    out.gain.setTargetAtTime(VOL[m], ac.currentTime, .4);
+    out.gain.setTargetAtTime(VOL[m] * LEVELS[lvl], ac.currentTime, .4);
     // hurry keeps the song (it only speeds up); every other change starts the next song
     const sameQ = (was === 'tense' && m === 'hurry') || (was === 'hurry' && m === 'tense');
     if (force || !sameQ || !song) {
@@ -201,13 +203,16 @@
     setMood(m, newQ); tick();
   }, 50);
   const btn = () => document.getElementById('nav-music');
-  function paint() { const b = btn(); if (b) { b.classList.toggle('off', !on); b.title = on ? 'מוזיקה: פועלת (M) · שיר הבא (N)' : 'מוזיקה: כבויה (M)'; } }
+  function paint() { const b = btn(); if (b) { b.classList.toggle('off', !on); b.title = on ? `מוזיקה: עוצמה ${lvl + 1}/4 (− / +) · כיבוי (M) · שיר הבא (N)` : 'מוזיקה: כבויה (M)'; b.dataset.lvl = on ? lvl + 1 : 0; } }
+  function setLvl(k) { lvl = Math.min(3, Math.max(0, k)); localStorage.setItem('tri-vol', lvl); if (ac && mood !== 'off') out.gain.setTargetAtTime(VOL[mood] * LEVELS[lvl], ac.currentTime, .15); paint(); }
+  // the button: loud → soft → softer → off → loud
+  function cycle() { if (!on) { on = true; localStorage.setItem('tri-music', 'on'); setLvl(2); return; } if (lvl > 0) return setLvl(lvl - 1); toggle(); }
   function toggle() { on = !on; localStorage.setItem('tri-music', on ? 'on' : 'off'); paint(); if (!on) setMood('off'); }
   function skip() { if (on && mood !== 'off') setMood(mood, true); }
   // browsers start audio only after a click / key
   const wake = () => { if (on) { init(); ac.resume(); } };
   addEventListener('pointerdown', wake);
-  addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M' || e.key === 'צ') toggle(); else if (e.key === 'n' || e.key === 'N' || e.key === 'מ') skip(); else wake(); });
-  addEventListener('DOMContentLoaded', () => { const b = btn(); if (b) { b.onclick = (e) => { e.stopPropagation(); toggle(); }; b.oncontextmenu = (e) => { e.preventDefault(); skip(); }; } paint(); });
-  window.MUSIC = { toggle, skip, get mood() { return mood; }, get song() { return song; }, get part() { return song ? partOf(bar).name : ''; } };
+  addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M' || e.key === 'צ') toggle(); else if (e.key === 'n' || e.key === 'N' || e.key === 'מ') skip(); else if (e.key === '-' || e.key === '_') setLvl(lvl - 1); else if (e.key === '+' || e.key === '=') setLvl(lvl + 1); else wake(); });
+  addEventListener('DOMContentLoaded', () => { const b = btn(); if (b) { b.onclick = (e) => { e.stopPropagation(); cycle(); }; b.oncontextmenu = (e) => { e.preventDefault(); skip(); }; } paint(); });
+  window.MUSIC = { toggle, skip, setLvl, get level() { return lvl; }, get mood() { return mood; }, get song() { return song; }, get part() { return song ? partOf(bar).name : ''; } };
 })();

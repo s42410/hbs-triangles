@@ -180,8 +180,9 @@
   async function nextReveal() {
     const p = RQ.shift(); if (!p) { revealing = false; return; }
     revealing = true;
-    if (st.phase !== 'lobby') { placeChar(p); return nextReveal(); }
-    const fast = RQ.length > 1, slot = placeChar(p, true);
+    // a crowd arriving at once (more than 3 waiting): they step straight into the squad, no big show – keeps the projector smooth
+    if (st.phase !== 'lobby' || RQ.length > 3) { const f = placeChar(p); if (f) f.classList.add('land'); return nextReveal(); }
+    const fast = RQ.length > 0, slot = placeChar(p, true);
     const o = document.createElement('div'); o.className = 'rv';
     o.innerHTML = `<div class="rv-spot"></div><div class="rv-num"></div><div class="rv-fig"><img alt=""><i class="scan"></i></div>
       <div class="rv-txt"><h2 class="rv-name"></h2><div class="rv-meta"><b></b><span></span></div><div class="rv-ok">נכנס לשיעור</div></div>`;
@@ -267,14 +268,20 @@
   }
   // ---------- real footage of pro teams: the official video, embedded (not downloaded) ----------
   function renderClip(s) {
-    const yt = `https://www.youtube-nocookie.com/embed/${s.yt}?start=${s.start || 0}${s.end ? '&end=' + s.end : ''}&autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1`;
+    const yt = `https://www.youtube-nocookie.com/embed/${s.yt}?start=${s.start || 0}${s.end ? '&end=' + s.end : ''}&autoplay=1&mute=1&rel=0&modestbranding=1&playsinline=1&controls=0&disablekb=1&enablejsapi=1`;
     view.innerHTML = `<div class="clipw"><div class="head"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p class="lead">${s.s || ''}</p>
         <ul class="watch">${(s.watch || []).map((w, k) => `<li style="--d:${300 + k * 140}ms"><b>${k + 1}</b>${w}</li>`).join('')}</ul><p class="pronote">${s.src || ''}</p></div>
       <div class="board clipb" id="cb"></div></div>`;
     const box = $('#cb'), me = st.i, local = `media/pro/${s.yt.replace(/^-/, '_')}.mp4`;
     // on the coach's computer the downloaded clip plays with telestration; online, the official YouTube video
     fetch(local, { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; if (st.i === me) proPlayer(box, local, s); })
-      .catch(() => { if (st.i === me) box.innerHTML = `<iframe src="${yt}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`; });
+      .catch(() => { if (st.i !== me) return;
+        // coach 16.12: no English commentator in the middle of the lesson – the clip stays silent; a cover stops a click from un-muting it
+        box.innerHTML = `<iframe src="${yt}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="ytcover"></div>`;
+        const fr = box.querySelector('iframe'), cmd = (func) => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch (e) {} };
+        fr.onload = () => { cmd('mute'); cmd('playVideo'); };
+        const keep = setInterval(() => { if (st.i !== me || !fr.isConnected) return clearInterval(keep); cmd('mute'); }, 1000);
+        box.querySelector('.ytcover').onclick = (e) => { e.stopPropagation(); cmd('mute'); cmd('playVideo'); }; });
   }
   // the pro clip: plays, freezes on each key moment, draws rings / lanes / the triangle / pass path, counts passes, plays on
   function proPlayer(box, src, s) {
@@ -282,6 +289,7 @@
     box.innerHTML = `<div class="film pro" id="film"><div class="fzoom"><video muted playsinline preload="auto" src="${src}"></video><svg class="pmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div>
       <div class="pcount"><b id="pcn">0</b><span>מסירות</span></div><div class="pcap" id="pcap"></div><button class="replay" id="prp" title="שוב">↻</button></div>`;
     const v = box.querySelector('video'), svg = box.querySelector('.pmk'), cap = $('#pcap'), cn = $('#pcn'), me = st.i;
+    v.muted = !st.clipSound; v.volume = .6;   // coach 16.12: no commentator during the lesson (S turns the clip's sound on/off)
     const X = (p) => p[0] * 1600, Y = (p) => p[1] * 900;
     let k = 0, frozen = false, passes = 0;
     const NS = 'http://www.w3.org/2000/svg', mk = (t, a, par = svg) => { const e = document.createElementNS(NS, t); for (const n in a) e.setAttribute(n, a[n]); par.appendChild(e); return e; };
@@ -870,6 +878,7 @@
   addEventListener('keydown', (e) => {
     if (['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
     else if (['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 's' || e.key === 'S' || e.key === 'ד') { st.clipSound = !st.clipSound; const v = $('.clipb video'); if (v) v.muted = !st.clipSound; }
     else if (e.key === 'f' || e.key === 'כ') (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   });
   $('#nav-next').onclick = next; $('#nav-prev').onclick = prev;
