@@ -16,7 +16,7 @@
     if (e.key === 'l' || e.key === 'L' || e.key === 'ך') { setPref(pref() === 'live' ? '' : 'live'); location.reload(); }
   });
 
-  if (REC || pref() === 'live') { import('./stage3d.js?v=17a'); return; }
+  if (REC || pref() === 'live') { import('./stage3d.js?v=17b'); return; }
   if (pref() === 'off' || /[?&]no3d/.test(location.search)) return;
 
   const app = document.getElementById('app'), bg = app.querySelector('.bg');
