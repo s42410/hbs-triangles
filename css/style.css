@@ -1221,3 +1221,46 @@ body[data-slide=lobby] .lclock{display:none}
 .ph-take .tk-m{background:#121722;color:#fff;border-radius:14px;padding:12px 14px;font:500 15px/1.4 Heebo}
 .ph-take .tk-m b{color:#ffcf33}
 .ph-take .tk-s{text-align:center;font:600 15px Heebo;color:#5a6372;margin:0}.ph-take .tk-s b{color:#c8102e;font-size:20px}
+
+/* ===== v17 · light tactics board behind the big moments (js/stagevid.js) – only transform/opacity animate ===== */
+.sb{transition:opacity .6s cubic-bezier(.23,1,.32,1);contain:strict;overflow:hidden}
+.sb.on{opacity:var(--dim,1)}
+.sb-pitch{position:absolute;inset:0;background:
+  radial-gradient(80% 90% at 45% 50%,transparent 40%,rgba(2,8,5,.75)),
+  repeating-linear-gradient(90deg,#0f3a24 0 160px,#0d3420 160px 320px)}
+.sb-pitch svg,.sb-tri,.sb-lane{position:absolute;inset:0;width:1920px;height:1080px}
+.sb-tri{opacity:0;transition:opacity .45s ease}
+.sb-tri.on{opacity:1}
+.sb-tri polygon{fill:rgba(255,207,51,.13);stroke:#ffcf33;stroke-width:6;stroke-linejoin:round}
+.sb-lane{opacity:0;transition:opacity .2s ease}
+.sb-lane.on{opacity:1}
+.sb-lane line{stroke:#fff;stroke-width:5;stroke-dasharray:14 12;stroke-linecap:round}
+.sb-p,.sb-ball,.sb-say{position:absolute;left:0;top:0;will-change:transform;transition-property:transform;transition-timing-function:cubic-bezier(.45,0,.2,1)}
+.sb-p{width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%}
+.sb-p.us{background:#e3202c;box-shadow:0 0 0 5px #fff,0 10px 18px rgba(0,0,0,.45)}
+.sb-p.them{background:#1d4fd8;box-shadow:0 0 0 4px rgba(255,255,255,.55),0 10px 18px rgba(0,0,0,.45);width:48px;height:48px;margin:-24px 0 0 -24px}
+.sb-ball{width:24px;height:24px;margin:-12px 0 0 14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #111,0 6px 10px rgba(0,0,0,.5);z-index:2}
+.sb-say{margin:0 0 0 -110px;width:220px;text-align:center;font:800 30px Heebo;color:#ffcf33;opacity:0;transition:opacity .3s ease;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.sb-say.on{opacity:1}
+.sb.fade .sb-p,.sb.fade .sb-ball,.sb.fade .sb-tri{opacity:0;transition:opacity .6s ease}
+/* v17 · flat teaching pitch: the tilted 3D board + live SVG glow filters were what stuttered on the laptop */
+.board.tilt .pwrap{transform:none}
+.board.tilt .pl .tok{transform:none}
+.pitch .pl.car .body,.pitch .pl.hasball .body,.pitch .lane.ok,.pitch .ballrun,.pl.car .body,.pl.hasball .body,.lane.ok,.ballrun{filter:none}
+.tring .tr-glow,.tlane-glow{filter:none}
+.bg::after{display:none}
+/* v17 · question about a clip just watched */
+.film.seen{position:relative;width:100%;height:100%;border-radius:24px;overflow:hidden;background:#000}
+.film.seen img{width:100%;height:100%;object-fit:contain;display:block}
+/* v17 · team score per step on the last chain slide */
+.chain li .lpct{display:block;position:relative;height:30px;margin-top:14px;border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}
+.chain li .lpct i{position:absolute;inset:0 auto 0 0;inset-inline-start:0;width:var(--w);background:#1f9d55;border-radius:999px;transform-origin:right;animation:lpw .9s .9s cubic-bezier(.23,1,.32,1) both}
+.chain li .lpct.low i{background:#e3202c}
+.chain li .lpct em{position:relative;font:800 20px Heebo;font-style:normal;color:#111;padding-inline-start:12px;line-height:30px}
+@keyframes lpw{from{transform:scaleX(0)}}
+.lnext{margin-top:34px;font:600 34px Heebo;text-align:center}
+.lnext b{color:#e3202c}
+/* v17 · phone: my strong / weak step */
+.tk li .tk-me{display:inline-block;margin-top:6px;font:800 14px Heebo;font-style:normal;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.07)}
+.tk li .tk-me.hi{background:#1f9d55;color:#fff}
+.tk li .tk-me.lo{background:#e3202c;color:#fff}

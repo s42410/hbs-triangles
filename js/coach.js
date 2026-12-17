@@ -74,12 +74,13 @@
 
   // v16: video library – every edited clip (marks burned in), by the four ideas; plays here from this computer
   const LIB = [
-    [1, 'המשולש', [['_YHbGjCNobQ', 'ארגנטינה 2006 · 24 מסירות'], ['city_46passes', 'מנצ׳סטר סיטי · 46 מסירות'], ['city_bernardo26', 'מנצ׳סטר סיטי · 26 מסירות'], ['2RIuzgf9X_8', 'ברזיל 1970 · הגול של קרלוס אלברטו']]],
+    [1, 'המשולש', [['_YHbGjCNobQ', 'ארגנטינה 2006 · 24 מסירות'], ['city_46passes', 'מנצ׳סטר סיטי · 46 מסירות'], ['city_bernardo26', 'מנצ׳סטר סיטי · 26 מסירות'], ['gjYI_ntJ6o0', 'מנצ׳סטר סיטי · 26 מסירות (ארוך)'], ['2RIuzgf9X_8', 'ברזיל 1970 · הגול של קרלוס אלברטו']]],
     [2, 'תנועה בלי כדור', [['01FnjjddySU', 'הפועל באר שבע · קיר של מליקסון'], ['arg_cambiasso', 'ארגנטינה · קמביאסו וקרספו'], ['barca_villagoal', 'ברצלונה · ויאה רץ מאחור'], ['barca_xavigoal', 'ברצלונה · צ׳אבי רץ לשטח'], ['barca_pedrogoal', 'ברצלונה · פדרו לקורה הרחוקה'], ['9iBTHM5JaMw', 'ארסנל · הגול של וילשייר'], ['_kQJuXktHWY', 'הפועל באר שבע · הגול של ברדה']]],
-    [4, 'כמה שפחות נגיעות', [['u_tgTPmKIKI', 'הפועל באר שבע · מתקפה מהירה'], ['barca_onetwo', 'ברצלונה · 1–2 במרכז הצפוף'], ['hbs_melikson_beitar', 'הפועל באר שבע · נגיעה, נגיעה, גול'], ['0c53c6F7TBo', 'הפועל באר שבע · מתי מותר לכדרר']]],
+    [3, 'מסתכלים לפני שמקבלים', [['0c53c6F7TBo', 'הפועל באר שבע · מרים את הראש – ומוסר']]],
+    [4, 'כמה שפחות נגיעות', [['u_tgTPmKIKI', 'הפועל באר שבע · מתקפה מהירה'], ['barca_onetwo', 'ברצלונה · 1–2 במרכז הצפוף'], ['hbs_melikson_beitar', 'הפועל באר שבע · נגיעה, נגיעה, גול']]],
   ];
   function library() {
-    open('cvid', `<h3>ספריית הסרטונים</h3><p class="csub">כל הסרטונים ערוכים עם הסימונים, ומתנגנים מהמחשב. לוחצים – והסרטון על המסך.</p>
+    open('cvid', `<h3>ספריית הסרטונים</h3><p class="csub">כל הסרטונים ערוכים עם הסימונים. לוחצים – והסרטון על המסך.</p>
       ${LIB.map(([n, h, list]) => `<div class="lgrp"><div class="lgh"><b>${n}</b>${esc(h)}</div><div class="lgrid">${list.map(([id, t]) =>
         `<button class="lcard" data-id="${id}"><img alt="" src="media/pro/edit/${id}.jpg"><span>${esc(t)}</span></button>`).join('')}</div></div>`).join('')}
       <div class="lplay" hidden><video playsinline controls></video><button class="lx" title="סגור">✕</button></div>`);

@@ -1,1 +1,2 @@
-media/pro/
+media/pro/*
+!media/pro/edit/

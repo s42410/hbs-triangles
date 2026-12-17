@@ -71,11 +71,12 @@
       else if (st.phase === 'ask') { const a = p.ans[st.qNo];
         m = { ph: 'ask', q: st.qNo, n: QN, h: st.q.h, opts: st.q.opts, sc: st.q.sc, kind: st.q.kind, mover: st.q.sc ? SCENES[st.q.sc].mover : null, left: st.deadline - Date.now(), total: st.qtime, mine: a ? (a.p ?? a.mates ?? a.o) : null };
         m.mode = st.q.mode;
+        if (st.q.kind === 'seen') m.img = `media/pro/edit/${st.q.clip}_q.jpg`;
         if (st.q.kind === 'film') { m.img = MOMENTS[st.q.m].img; m.zoom = zoomOf(MOMENTS[st.q.m]); m.car = [MOMENTS[st.q.m].carrier.x, MOMENTS[st.q.m].carrier.y]; } }
       else if (st.phase === 'film') m = { ph: 'watch', h: 'מסתכלים על המסך' };
       else if (st.phase === 'rev') { const a = p.ans[st.qNo]; m = { ph: 'rev', q: st.qNo, ok: a ? a.ok : null, pts: a ? a.pts : 0, right: rightText(a), score: p.score, rank, n: st.players.size }; }
       else if (st.phase === 'rank' || s.t === 'podium') m = { ph: 'rank', score: p.score, rank, n: st.players.size };
-      else if (s.t === 'mission' || s.t === 'end' || s.t === 'map') m = { ph: 'take', score: p.score };   // v16: the four ideas, to take home on the phone
+      else if (s.t === 'mission' || s.t === 'end' || s.t === 'map') m = { ph: 'take', score: p.score, links: linkScore([p]) };   // v16: the four ideas, to take home on the phone
       else m = { ph: 'watch', h: s.h || s.kick || 'מסתכלים על המסך' };
       m.t = 'v'; m.sid = `${st.sess}:${st.i}:${st.phase === 'rank' ? 'rank' : st.phase}:${st.qNo}`; m.team = p.team;
       net.send(p.cid, m);
@@ -349,7 +350,7 @@
     st.qNo = s.fromMap ? s.uid : L.slice(0, st.i + 1).filter((x) => x.t === 'q' && !x.fromMap).length; st.q = s; st.rights = LESSON.answers(s); st.right = st.rights.length ? st.rights[0] : answer(s);
     view.innerHTML = `<div class="qtop"><div class="qn">${s.fromMap ? 'מהמפה' : `שאלה ${st.qNo}<small>/${QN}</small>`}</div><h2 class="qh">${s.h}</h2>
         <div class="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="tb"/><circle cx="60" cy="60" r="52" class="tf" id="tf"/></svg><b id="tt">20</b></div></div>
-      <div class="qbody"><div class="board">${s.kind === 'film' ? `<div class="film" id="film"><div class="fzoom"><video muted playsinline preload="auto"></video><img class="fz" alt=""><svg class="fmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div><div class="fbadge"></div><div class="fcap"></div></div>` : '<div class="pwrap" id="pw"></div>'}</div>
+      <div class="qbody"><div class="board">${s.kind === 'seen' ? `<div class="film seen"><img alt="" src="media/pro/edit/${s.clip}_q.jpg"><div class="fbadge">מה ראיתם בסרטון?</div></div>` : s.kind === 'film' ? `<div class="film" id="film"><div class="fzoom"><video muted playsinline preload="auto"></video><img class="fz" alt=""><svg class="fmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div><div class="fbadge"></div><div class="fcap"></div></div>` : '<div class="pwrap" id="pw"></div>'}</div>
         ${s.kind === 'drag' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="22" cy="60" r="6"/><circle cx="38" cy="44" r="6"/><path d="M22 60 L36 46" class="drg"/></svg>
           <b>גוררים בטלפון</b><p>מזיזים את ${SCENES[s.sc].drag.join(' ו-')} עד שיש משולש</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'pick' || (s.kind === 'film' && s.mode === 'pick') ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
           <b>נוגעים בטלפון</b><p>${s.kind === 'pick' ? 'על השחקן הנכון' : 'על השחקן בתמונה מהמשחק'}</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'tap' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
@@ -358,6 +359,7 @@
       <div class="answered" id="ans"></div>`;
     motionQ();
     if (s.kind === 'film') return playFilm(s);
+    if (s.kind === 'seen') return startAsk();   // v17: a question about the clip they just watched
     st.pitch = new Pitch($('#pw')); st.pitch.show(SCENES[s.sc], 'plain', { pad: s.kind === 'tap' || s.kind === 'drag' ? 11 : s.kind === 'pick' ? 8 : 5 });
     if (s.kind === 'tap' || s.kind === 'drag') st.pitch.caption([SCENES[s.sc].car[0], SCENES[s.sc].car[1] - 2.6], 'הכדור כאן', 'hint');
     startAsk();
@@ -434,6 +436,7 @@
       if (got.length) view.querySelectorAll('.opt.right').forEach((o) => o.insertAdjacentHTML('beforeend', `<span class="ofaces">${got.slice(0, 9).map((p, k) => `<i style="--k:${k}">${avatar(p)}</i>`).join('')}${got.length > 9 ? `<i class="more">+${got.length - 9}</i>` : ''}</span>`)); }
     $('.timer').classList.add('done');
     if (s.kind === 'film') return revealFilm(s);
+    if (s.kind === 'seen') { const ex = explain(s); $('#ex b').textContent = ex.h; $('#ex span').textContent = ex.s; $('#ex').classList.add('on', 'g'); return sync(); }
     st.pitch.show(SCENES[s.sc], 'answer', { pad: 5 });
     if (s.kind === 'where') { const k = Object.keys(SCENES[s.sc].spots)[st.right], sc = SCENES[s.sc];
       st.pitch.show({ cn: sc.cn, car: sc.car, mates: [...sc.mates, { n: sc.mover, p: sc.spots[k] }], opp: sc.opp }, 'answer', { pad: 5 }); }
@@ -810,6 +813,13 @@
   // the triangle map: every real moment where it happened on the pitch; tap a dot to play it as a question
   const ZONES = { buildup: 'בילדאפ מהשוער', defense: 'הגנה', middle: 'מרכז', wing: 'אגף', attack: 'התקפה' };
   // v16: the four ideas as one chain – each one needs the next. on = the step this part of the lesson is about (-1 = all, 4 = recap)
+  // v17: how many answers were right, per step of the chain (1–4), for these players
+  function linkScore(ps) {
+    const R = [[0, 0], [0, 0], [0, 0], [0, 0]]; let n = 0;
+    L.forEach((x) => { if (x.t !== 'q' || x.fromMap) return; n++;
+      ps.forEach((p) => { const a = p.ans[n]; if (!a) return; const r = R[(x.link || 1) - 1]; r[1]++; if (a.ok) r[0]++; }); });
+    return R;
+  }
   function renderChain(s) {
     const C = window.CHAIN || [];
     view.innerHTML = `<div class="chw"><div class="head"><div class="kick"></div><h2></h2><p class="lead"></p></div>
@@ -817,6 +827,15 @@
     view.querySelector('.kick').textContent = s.kick || ''; view.querySelector('h2').textContent = s.h || ''; view.querySelector('.lead').textContent = s.s || '';
     view.querySelectorAll('.chain li:not(.arr)').forEach((li, k) => { li.querySelector('b').textContent = C[k].h; li.querySelector('small').textContent = C[k].s; });
     if (s.on >= 0 && s.on < 4) SND.lock();
+    // the end of the lesson: how the team did on each step – what we already know, and what to train next
+    if (s.on === 4 && st.players.size) {
+      const R = linkScore([...st.players.values()]), pc = R.map(([a, b]) => (b ? Math.round(100 * a / b) : null));
+      const known = pc.filter((x) => x != null); if (!known.length) return;
+      const low = pc.indexOf(Math.min(...known));
+      view.querySelectorAll('.chain li:not(.arr)').forEach((li, k) => { if (pc[k] == null) return;
+        li.insertAdjacentHTML('beforeend', `<span class="lpct${k === low ? ' low' : ''}"><i style="--w:${pc[k]}%"></i><em>${pc[k]}%</em></span>`); });
+      view.querySelector('.chw').insertAdjacentHTML('beforeend', `<p class="lnext">באימון הבא מתרכזים ב: <b>${(window.CHAIN || [])[low]?.h || ''}</b></p>`);
+    }
   }
   function renderMap(s) {
     const all = Object.entries(MOMENTS).filter(([, M]) => M.pos), games = [...new Set(all.map(([, M]) => M.game))];

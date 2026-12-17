@@ -130,7 +130,15 @@
         <li><b>בונים משולש</b><span>שתי מסירות פתוחות – אחד קדימה, אחד מאחור.</span></li>
         <li><b>1–2 נגיעות</b><span>יש משולש? מוסרים מהר. מכדררים רק לשטח ריק.</span></li></ol>
         <div class="tk-m"><b>באימון:</b> המאמן שורק "קפוא!" – כולם עוצרים. יש לך משולש?</div><p class="tk-s">צברת <b></b> נקודות היום</p>`;
-      scr.querySelector('.tk-s b').textContent = +m.score || 0; return; }
+      scr.querySelector('.tk-s b').textContent = +m.score || 0;
+      // v17: my own score on each of the four (from my answers) – what I already know, and what to practise
+      if (Array.isArray(m.links)) { const LK = [3, 2, 1, 4], pc = LK.map((l) => { const r = m.links[l - 1] || [0, 0]; return r[1] ? (+r[0]) / (+r[1]) : null; });
+        const known = pc.filter((x) => x != null);
+        if (known.length) { const lo = pc.indexOf(Math.min(...known)), hi = pc.indexOf(Math.max(...known));
+          scr.querySelectorAll('.tk li').forEach((li, k) => { if (pc[k] == null) return;
+            const t = document.createElement('em'); t.className = 'tk-me' + (k === lo && lo !== hi ? ' lo' : k === hi ? ' hi' : '');
+            t.textContent = k === lo && lo !== hi ? 'לתרגל באימון' : k === hi ? 'הכי חזק שלך' : Math.round(100 * pc[k]) + '%'; li.appendChild(t); }); } }
+      return; }
     if (m.ph === 'rank') { scr.className = 'ph-rank'; scr.innerHTML = `${card ? '<img class="me-av" alt="">' : ''}<div class="place">מקום <b>${+m.rank || '-'}</b><small> מתוך ${+m.n}</small></div><div class="pts">${+m.score} נקודות</div>${team ? `<div class="tm tm-${team}">קבוצת ${TEAM[team]}</div>` : ''}`;
       if (card) scr.querySelector('.me-av').src = card.img; }
   }

@@ -24,7 +24,8 @@
     el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, fill: '#0f4a28' }, field);
     el('rect', { x: 0, y: 0, width: PW, height: PH, fill: 'url(#grass)' }, field);
     for (let i = 0; i < 12; i += 2) el('rect', { x: i * 5, y: 0, width: 5, height: PH, fill: 'rgba(255,255,255,.045)' }, field);
-    el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, filter: 'url(#turf)', opacity: .5 }, field);
+    // v17: the noise-turf filter was re-drawn on every move – the pitch stripes are enough
+    //     el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, filter: 'url(#turf)', opacity: .5 }, field);
     el('rect', { x: -20, y: -20, width: PW + 40, height: PH + 40, fill: 'url(#light)' }, field);
     const L = el('g', { class: 'lines', fill: 'none', stroke: 'rgba(255,255,255,.75)', 'stroke-width': .22 }, field);
     el('rect', { x: 0, y: 0, width: PW, height: PH }, L);
