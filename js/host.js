@@ -76,7 +76,7 @@
       else if (st.phase === 'film') m = { ph: 'watch', h: 'מסתכלים על המסך' };
       else if (st.phase === 'rev') { const a = p.ans[st.qNo]; m = { ph: 'rev', q: st.qNo, ok: a ? a.ok : null, pts: a ? a.pts : 0, right: rightText(a), score: p.score, rank, n: st.players.size }; }
       else if (st.phase === 'rank' || s.t === 'podium') m = { ph: 'rank', score: p.score, rank, n: st.players.size };
-      else if (s.t === 'mission' || s.t === 'end' || s.t === 'map') m = { ph: 'take', score: p.score, links: linkScore([p]) };   // v16: the four ideas, to take home on the phone
+      else if (s.t === 'mission' || s.t === 'end' || s.t === 'map') m = { ph: 'take', score: p.score, links: linkScore([p]), lvl: LESSON.LEVEL };   // v16: the four ideas, to take home on the phone
       else m = { ph: 'watch', h: s.h || s.kick || 'מסתכלים על המסך' };
       m.t = 'v'; m.sid = `${st.sess}:${st.i}:${st.phase === 'rank' ? 'rank' : st.phase}:${st.qNo}`; m.team = p.team;
       net.send(p.cid, m);
@@ -152,7 +152,7 @@
   function renderLobby() {
     view.innerHTML = `
       <div class="lob-head"><img class="crest" src="media/LOGO.png" alt=""><h1 class="mega">המשולשים <span>שלנו</span></h1>
-        <p class="lead">הפועל באר שבע · ילדים ג׳ לבן</p></div>
+        <p class="lead">הפועל באר שבע · ${LESSON.ADULT ? 'מפגש וידאו' : 'ילדים ג׳ לבן'}</p></div>
       <aside class="lob-join"><div class="qrcard"><div id="qr"></div><div class="code"><small>קוד כניסה</small><b>${st.code || '····'}</b></div></div>
         <ol class="howto"><li>סורקים את הקוד</li><li>שם + מספר חולצה</li><li>מחכים לדמות שלכם על המסך</li></ol>
         <div class="url">${st.url ? st.url.replace(/^https?:\/\//, '').replace(/\?.*/, '') : 'מתחבר…'}</div></aside>
@@ -443,7 +443,7 @@
     if (s.ans == null) ruleChip(s.kind === 'where' ? { car: sc.car, mates: [...sc.mates, { n: sc.mover, p: sc.spots[Object.keys(sc.spots)[st.right]] }], opp: sc.opp } : sc);
     const ex = explain(s); $('#ex b').textContent = ex.h; $('#ex span').textContent = ex.s; $('#ex').classList.add('on', s.ans != null || TRI.judge(SCENES[s.sc]).tri || s.kind === 'where' ? 'g' : 'r');
     sync();
-    if (s.kind !== 'where') showFix(s);
+    if (s.kind !== 'where' && !s.nofix) showFix(s);
   }
   // the rule that decided it, as a big badge on the pitch
   const RULE = TRI.RULE;
@@ -878,7 +878,7 @@
     let right = 0, tri = 0; ps.forEach((p) => Object.values(p.ans).forEach((a) => { if (a && a.ok) right++; if (a && a.ok && a.scene) tri++; }));
     const t = teams(), r = ranked().slice(0, 3);
     view.innerHTML = `<div class="endw">
-      <div class="endtop"><img src="media/LOGO.png" alt=""><div><small>הפועל באר שבע · ילדים ג׳ לבן</small><b>סיום השיעור</b></div><span class="ft">FULL TIME</span></div>
+      <div class="endtop"><img src="media/LOGO.png" alt=""><div><small>הפועל באר שבע · ${LESSON.ADULT ? 'מפגש וידאו' : 'ילדים ג׳ לבן'}</small><b>${LESSON.ADULT ? 'סיום המפגש' : 'סיום השיעור'}</b></div><span class="ft">FULL TIME</span></div>
       <h1 class="endh">המשולשים שלנו</h1>
       <div class="endstats">
         <div style="--d:500ms"><b>${qs}</b><span>שאלות</span></div>
@@ -903,7 +903,7 @@
   function renderMission(s) {
     view.innerHTML = `<div class="msn"><div class="ttl"><h1 class="mega">${s.h}</h1><p class="lead">${s.s}</p>
       <div class="cues">${s.cue.map((c, k) => `<span style="--d:${300 + k * 150}ms">${c}</span>`).join('')}</div></div><div class="board"><div class="pwrap" id="pw"></div></div></div>`;
-    const P = new Pitch($('#pw')); P.show(SCENES.good, 'answer', { pad: 6 });
+    const P = new Pitch($('#pw')); P.show(SCENES[s.sc || 'good'], 'answer', { pad: 6 });
   }
 
   // ---------- the coach moves players on any drawn pitch (not while the kids are answering) ----------

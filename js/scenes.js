@@ -39,6 +39,12 @@
     lab: { car: [24, 20], mates: [{ n: 8, p: [33, 20] }, { n: 6, p: [31, 26] }], opp: [[28, 20], [29, 25]] },
     // "tap the player": who is hiding behind an opponent?
     q_pick1: { car: [22, 20], mates: [{ n: 8, p: [32, 20] }, { n: 6, p: [24, 29] }, { n: 9, p: [31, 11] }], opp: [[27, 20], [30, 17]], pick: 'm8' },
+    // v17 · adult level: the diamond (a 3rd option) and the third man
+    a_dia1: { cn: 6, car: [24, 20], mates: [{ n: 8, p: [30, 12] }, { n: 4, p: [19, 27] }, { n: 10, p: [33, 20] }], opp: [[28, 20]] },
+    a_dia2: { cn: 6, car: [24, 20], mates: [{ n: 8, p: [30, 12] }, { n: 4, p: [19, 27] }, { n: 10, p: [34, 27] }], opp: [[28, 20]] },
+    tm1: { cn: 6, car: [22, 20], mates: [{ n: 9, p: [31, 23] }, { n: 8, p: [27, 12] }], opp: [[33, 24], [25.5, 16.5]] },
+    tm2: { cn: 9, car: [31, 23], mates: [{ n: 8, p: [34, 15] }, { n: 6, p: [22, 20] }], opp: [[33, 24], [25.5, 16.5]], runs: [[[27, 12], [34, 15]]] },
+    tm3: { cn: 8, car: [34, 15], mates: [{ n: 9, p: [38, 24] }, { n: 11, p: [42, 9] }], opp: [[33, 24], [30, 14]] },
     // movement without the ball: wall pass (1-2), overlap, third man. cn = number of the player on the ball
     w1: { cn: 8, car: [24, 20], mates: [{ n: 6, p: [30, 27] }], opp: [[28, 20]] },
     w2: { cn: 6, car: [30, 27], mates: [{ n: 8, p: [35, 16] }], opp: [[28, 21]], runs: [[[24, 20], [35, 16]]] },
