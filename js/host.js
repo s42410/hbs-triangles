@@ -152,7 +152,7 @@
   function renderLobby() {
     view.innerHTML = `
       <div class="lob-head"><img class="crest" src="media/LOGO.png" alt=""><h1 class="mega">המשולשים <span>שלנו</span></h1>
-        <p class="lead">הפועל באר שבע · ${LESSON.ADULT ? 'מפגש וידאו' : 'ילדים ג׳ לבן'}</p></div>
+        <p class="lead">הפועל באר שבע · שיעור וידאו</p></div>
       <aside class="lob-join"><div class="qrcard"><div id="qr"></div><div class="code"><small>קוד כניסה</small><b>${st.code || '····'}</b></div></div>
         <ol class="howto"><li>סורקים את הקוד</li><li>שם + מספר חולצה</li><li>מחכים לדמות שלכם על המסך</li></ol>
         <div class="url">${st.url ? st.url.replace(/^https?:\/\//, '').replace(/\?.*/, '') : 'מתחבר…'}</div></aside>
@@ -291,7 +291,7 @@
       if (e) return editPlayer(box, edit);
       return ok(local).then((l) => { if (st.i !== me) return;
         if (l) return proPlayer(box, local, s);
-        box.innerHTML = `<div class="noclip"><b>הסרטון נמצא במחשב של המאמן</b><span>פותחים את השיעור מהקובץ "פתח שיעור משולשים" – והסרטון הערוך מתנגן כאן.</span></div>`; });
+        box.innerHTML = `<div class="noclip"><b>הסרטון לא נטען</b><span>בודקים שיש אינטרנט ומרעננים את הדף (F5).</span></div>`; });
     });
   }
   // the edited clip: just plays (it already stops and draws on its own); ↻ plays it again
@@ -878,7 +878,7 @@
     let right = 0, tri = 0; ps.forEach((p) => Object.values(p.ans).forEach((a) => { if (a && a.ok) right++; if (a && a.ok && a.scene) tri++; }));
     const t = teams(), r = ranked().slice(0, 3);
     view.innerHTML = `<div class="endw">
-      <div class="endtop"><img src="media/LOGO.png" alt=""><div><small>הפועל באר שבע · ${LESSON.ADULT ? 'מפגש וידאו' : 'ילדים ג׳ לבן'}</small><b>${LESSON.ADULT ? 'סיום המפגש' : 'סיום השיעור'}</b></div><span class="ft">FULL TIME</span></div>
+      <div class="endtop"><img src="media/LOGO.png" alt=""><div><small>הפועל באר שבע · שיעור וידאו</small><b>${LESSON.ADULT ? 'סיום המפגש' : 'סיום השיעור'}</b></div><span class="ft">FULL TIME</span></div>
       <h1 class="endh">המשולשים שלנו</h1>
       <div class="endstats">
         <div style="--d:500ms"><b>${qs}</b><span>שאלות</span></div>

@@ -90,7 +90,7 @@
     pl.querySelector('.lx').onclick = () => { pv.pause(); pl.hidden = true; };
   }
   function help() {
-    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול של קטע וידאו'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['A', 'ילדים ⇄ בוגרים (מתחיל מההתחלה)'], ['?', 'המסך הזה']];
+    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול של קטע וידאו'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['?', 'המסך הזה']];
     open('chelp', `<h3>מקשים</h3><div class="ckeys">${K.map(([k, t]) => `<kbd>${esc(k)}</kbd><span>${esc(t)}</span>`).join('')}</div>`);
   }
 
@@ -101,11 +101,6 @@
     if (k === 'g' || k === 'G' || k === 'ע') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('cmap') ? close() : slideMap(); }
     if (k === 'r' || k === 'R' || k === 'ר') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('csum') ? close() : summary(); }
     if (k === 'v' || k === 'V' || k === 'ה') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('cvid') ? close() : library(); }
-    // A = switch the lesson between kids and adults (reloads at the start; phones stay connected by rejoin)
-    if (k === 'a' || k === 'A' || k === 'ש') { e.preventDefault(); e.stopImmediatePropagation();
-      const nx = (window.LESSON && LESSON.ADULT) ? 'kids' : 'adult';
-      if (!confirm(nx === 'adult' ? 'לעבור לגרסת הבוגרים? השיעור יתחיל מההתחלה.' : 'לחזור לגרסת הילדים? השיעור יתחיל מההתחלה.')) return;
-      try { localStorage.setItem('tri-level', nx); } catch (er) {} return location.reload(); }
     if (k === '?' || k === 'h' || k === 'H' || k === 'י') { e.preventDefault(); e.stopImmediatePropagation(); return ov && ov.classList.contains('chelp') ? close() : help(); }
     // while a coach panel is open, the slide keys don't move the lesson behind it
     if (ov && ['ArrowLeft', 'ArrowRight', ' ', 'Enter', 'PageDown', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); e.stopImmediatePropagation(); if (k === 'Enter') close(); }
