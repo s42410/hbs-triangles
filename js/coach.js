@@ -86,11 +86,12 @@
       <div class="lplay" hidden><video playsinline controls></video><button class="lx" title="סגור">✕</button></div>`);
     const box = ov.querySelector('.cbox'), pl = box.querySelector('.lplay'), pv = pl.querySelector('video');
     box.querySelectorAll(".lcard img").forEach((v) => (v.onerror = () => v.closest('.lcard').remove()));
-    box.querySelectorAll('.lcard').forEach((b) => (b.onclick = () => { pv.src = `media/pro/edit/${b.dataset.id}.mp4`; pv.muted = true; pl.hidden = false; pv.play().catch(() => {}); }));
+    let T = null; if (window.TELE) { pv.removeAttribute('controls'); T = TELE.attach(pl, pv); }
+    box.querySelectorAll('.lcard').forEach((b) => (b.onclick = () => { pv.src = `media/pro/edit/${b.dataset.id}.mp4`; pv.muted = false; pl.hidden = false; T ? T.play() : pv.play().catch(() => {}); }));
     pl.querySelector('.lx').onclick = () => { pv.pause(); pl.hidden = true; };
   }
   function help() {
-    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול של קטע וידאו'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['?', 'המסך הזה']];
+    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול הקריין בסרטון פועל/כבוי'], ['P', 'עצירה/המשך של סרטון (ואז מסמנים עליו)'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['?', 'המסך הזה']];
     open('chelp', `<h3>מקשים</h3><div class="ckeys">${K.map(([k, t]) => `<kbd>${esc(k)}</kbd><span>${esc(t)}</span>`).join('')}</div>`);
   }
 

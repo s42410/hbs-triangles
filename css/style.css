@@ -1264,3 +1264,30 @@ body[data-slide=lobby] .lclock{display:none}
 .tk li .tk-me{display:inline-block;margin-top:6px;font:800 14px Heebo;font-style:normal;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.07)}
 .tk li .tk-me.hi{background:#1f9d55;color:#fff}
 .tk li .tk-me.lo{background:#e3202c;color:#fff}
+
+/* ===== v19 · the coach's video tools on a clip (js/tele.js) ===== */
+.tele .tcanvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;cursor:pointer;touch-action:none}
+.tele.drawing .tcanvas{cursor:crosshair}
+.tele .replay{z-index:5}
+.tbar{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:16px;
+  background:rgba(8,10,16,.78);backdrop-filter:blur(8px);color:#fff;direction:rtl;
+  opacity:.0;transform:translateY(6px);transition:opacity .2s ease,transform .2s cubic-bezier(.23,1,.32,1)}
+.tele:hover .tbar,.tele.paused .tbar,.tele.drawing .tbar{opacity:1;transform:none}
+.tbar .tb{flex:none;width:46px;height:46px;border-radius:12px;border:0;background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;font:800 17px Heebo,Arial;transition:background .15s ease,transform .12s ease}
+.tbar .tb:hover{background:rgba(255,255,255,.18)}
+.tbar .tb:active{transform:scale(.95)}
+.tbar .tb.on{background:#ffcf33;color:#121722}
+.tbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tbar .tplay svg path{fill:currentColor;stroke:none}
+.tele:not(.paused) .tplay .i-play,.tele.paused .tplay .i-pause{display:none}
+.tele.muted .tsnd .i-on,.tele:not(.muted) .tsnd .i-off{display:none}
+.tele.muted .tsnd{background:rgba(227,32,44,.55)}
+.tbar .tseek{flex:1;min-width:120px;height:30px;position:relative;cursor:pointer;touch-action:none}
+.tbar .tseek::before{content:'';position:absolute;inset-inline:0;top:13px;height:5px;border-radius:3px;background:rgba(255,255,255,.22)}
+.tbar .tseek i{position:absolute;inset-inline-start:0;top:13px;height:5px;border-radius:3px;background:#e3202c}
+.tbar .tseek b{position:absolute;top:7px;width:17px;height:17px;margin-inline-start:-8px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.tbar .tsep{flex:none;width:1px;height:30px;background:rgba(255,255,255,.2);margin:0 4px}
+.tbar .tcol{flex:none;width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.25);background:var(--c);cursor:pointer;transition:transform .12s ease}
+.tbar .tcol.on{border-color:#fff;transform:scale(1.12)}
+.lplay.tele .tbar{left:120px;right:120px;bottom:28px}
+@media (prefers-reduced-motion: reduce){.tbar{transition:none}}

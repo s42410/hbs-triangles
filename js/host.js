@@ -5,7 +5,7 @@
   const SH = ['tri', 'dia', 'cir', 'sq'];             // answer shapes, same on the phones
   const QTIME = 20000;
   const view = $('#view');
-  const st = { sess: Math.random().toString(36).slice(2, 7), i: 0, step: 0, phase: '', players: new Map(), byConn: new Map(), q: null, qNo: 0 };
+  const st = { clipSound: true, sess: Math.random().toString(36).slice(2, 7), i: 0, step: 0, phase: '', players: new Map(), byConn: new Map(), q: null, qNo: 0 };
   const QN = L.filter((x) => x.t === 'q').length;
 
   // ---------- fit the 1920x1080 stage to any screen ----------
@@ -294,12 +294,15 @@
         box.innerHTML = `<div class="noclip"><b>הסרטון לא נטען</b><span>בודקים שיש אינטרנט ומרעננים את הדף (F5).</span></div>`; });
     });
   }
-  // the edited clip: just plays (it already stops and draws on its own); ↻ plays it again
+  // the edited clip: plays (it already stops and draws on its own); ↻ plays it again.
+  // v19: the coach's tools on top – pause, scrub, slow motion, commentary on/off, draw on the picture (js/tele.js)
   function editPlayer(box, src) {
     box.innerHTML = `<div class="film pro edit" id="film"><video playsinline preload="auto" src="${src}"></video><button class="replay" id="prp" title="שוב">↻</button></div>`;
-    const v = box.querySelector('video'); v.muted = !st.clipSound; v.volume = .6;
+    const v = box.querySelector('video'); v.muted = !st.clipSound; v.volume = .8;
+    const T = window.TELE ? TELE.attach(box.querySelector('.film'), v, { sound: (on) => { st.clipSound = on; } }) : null;
+    st.tele = T;
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-    box.querySelector('#prp').onclick = (e) => { e.stopPropagation(); v.currentTime = 0; v.play().catch(() => {}); };
+    box.querySelector('#prp').onclick = (e) => { e.stopPropagation(); v.currentTime = 0; T ? T.play() : v.play().catch(() => {}); };
   }
   // the pro clip: plays, freezes on each key moment, draws rings / lanes / the triangle / pass path, counts passes, plays on
   function proPlayer(box, src, s) {
@@ -924,6 +927,7 @@
     if (['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
     else if (['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
     else if (e.key === 's' || e.key === 'S' || e.key === 'ד') { st.clipSound = !st.clipSound; const v = $('.clipb video'); if (v) v.muted = !st.clipSound; }
+    else if ((e.key === 'p' || e.key === 'P' || e.key === 'פ') && $('.clipb .tele') && st.tele) st.tele.toggle();
     else if (e.key === 'f' || e.key === 'כ') (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   });
   $('#nav-next').onclick = next; $('#nav-prev').onclick = prev;
