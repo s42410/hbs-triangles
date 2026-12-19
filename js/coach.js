@@ -75,7 +75,7 @@
   // v16: video library – every edited clip (marks burned in), by the four ideas; plays here from this computer
   const LIB = [
     [1, 'המשולש', [['_YHbGjCNobQ', 'ארגנטינה 2006 · 24 מסירות'], ['city_46passes', 'מנצ׳סטר סיטי · 46 מסירות'], ['city_bernardo26', 'מנצ׳סטר סיטי · 26 מסירות'], ['gjYI_ntJ6o0', 'מנצ׳סטר סיטי · 26 מסירות (ארוך)'], ['city_gundogan44', 'מנצ׳סטר סיטי · בצל, משולש, גול של גונדואן']]],
-    [2, 'תנועה בלי כדור', [['01FnjjddySU', 'הפועל באר שבע · קיר של מליקסון'], ['arg_cambiasso', 'ארגנטינה · קמביאסו וקרספו'], ['barca_villagoal', 'ברצלונה · ויאה רץ מאחור'], ['barca_xavigoal', 'ברצלונה · צ׳אבי רץ לשטח'], ['barca_pedrogoal', 'ברצלונה · פדרו לקורה הרחוקה'], ['9iBTHM5JaMw', 'ארסנל · הגול של וילשייר'], ['_kQJuXktHWY', 'הפועל באר שבע · הגול של ברדה']]],
+    [2, 'תנועה בלי כדור', [['01FnjjddySU', 'הפועל באר שבע · קיר של מליקסון'], ['arg_cambiasso', 'ארגנטינה · קמביאסו וקרספו'], ['barca_villagoal', 'ברצלונה · ויה רץ מאחור'], ['barca_xavigoal', 'ברצלונה · צ׳אבי רץ לשטח'], ['barca_pedrogoal', 'ברצלונה · פדרו לקורה הרחוקה'], ['9iBTHM5JaMw', 'ארסנל · הגול של וילשייר'], ['_kQJuXktHWY', 'הפועל באר שבע · הגול של ברדה']]],
     [3, 'מסתכלים לפני שמקבלים', [['0c53c6F7TBo', 'הפועל באר שבע · מרים את הראש – ומוסר']]],
     [4, 'כמה שפחות נגיעות', [['u_tgTPmKIKI', 'הפועל באר שבע · מתקפה מהירה'], ['barca_onetwo', 'ברצלונה · 1–2 במרכז הצפוף'], ['hbs_melikson_beitar', 'הפועל באר שבע · נגיעה, נגיעה, גול']]],
   ];
@@ -86,12 +86,12 @@
       <div class="lplay" hidden><video playsinline controls></video><button class="lx" title="סגור">✕</button></div>`);
     const box = ov.querySelector('.cbox'), pl = box.querySelector('.lplay'), pv = pl.querySelector('video');
     box.querySelectorAll(".lcard img").forEach((v) => (v.onerror = () => v.closest('.lcard').remove()));
-    let T = null; if (window.TELE) { pv.removeAttribute('controls'); T = TELE.attach(pl, pv); }
-    box.querySelectorAll('.lcard').forEach((b) => (b.onclick = () => { pv.src = `media/pro/edit/${b.dataset.id}.mp4`; pv.muted = false; pl.hidden = false; T ? T.play() : pv.play().catch(() => {}); }));
+    let T = null, marks = []; if (window.TELE) { pv.removeAttribute('controls'); T = TELE.attach(pl, pv, { marks }); }
+    box.querySelectorAll('.lcard').forEach((b) => (b.onclick = () => { marks.length = 0; marks.push(...((window.EDIT_MARKS || {})[b.dataset.id] || [])); pv.src = `media/pro/edit/${b.dataset.id}.mp4`; pv.muted = false; pl.hidden = false; T ? T.play() : pv.play().catch(() => {}); }));
     pl.querySelector('.lx').onclick = () => { pv.pause(); pl.hidden = true; };
   }
   function help() {
-    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול הקריין בסרטון פועל/כבוי'], ['P', 'עצירה/המשך של סרטון (ואז מסמנים עליו)'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['?', 'המסך הזה']];
+    const K = [['← / רווח', 'הבא'], ['→', 'אחורה'], ['F', 'מסך מלא'], ['G', 'קפיצה לשקף'], ['R', 'איך הקבוצה הלכה'], ['M', 'מוזיקה פועלת/כבויה'], ['− / +', 'עוצמת המוזיקה'], ['N', 'שיר הבא'], ['S', 'קול הקריין בסרטון פועל/כבוי'], ['P', 'עצירה/המשך של סרטון (ואז מסמנים עליו)'], ['T', 'עצירת הזמן בשאלה – כדי להסביר (או לוחצים על השעון)'], ['3', 'האצטדיון ברקע פועל/כבוי'], ['L', 'אצטדיון תלת-ממד חי (כבד יותר) / חזרה לסרטון'], ['V', 'ספריית הסרטונים'], ['?', 'המסך הזה']];
     open('chelp', `<h3>מקשים</h3><div class="ckeys">${K.map(([k, t]) => `<kbd>${esc(k)}</kbd><span>${esc(t)}</span>`).join('')}</div>`);
   }
 

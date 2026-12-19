@@ -116,7 +116,7 @@
     }
     last = m; if (m.team === 'r' || m.team === 'w') team = m.team;
     const same = m.sid === sid; sid = m.sid;
-    if (m.ph === 'ask') { if (!same) ask(m); else if (m.mine != null && !scr.classList.contains('locked')) lockFromHost(m); return; }
+    if (m.ph === 'ask') { if (!same) ask(m); else { if (m.mine != null && !scr.classList.contains('locked')) lockFromHost(m); if (m.hold !== hold) setBar(m); } hold = !!m.hold; return; }
     if (same) return;
     pending = null; clearInterval(answer.t);
     if (m.ph === 'lobby') { home(card ? 'אתה על המסך! מחכים שהמאמן יתחיל' : 'אתם בפנים! מחכים שהמאמן יתחיל'); vib(30); return; }
@@ -151,6 +151,7 @@
   // the projector already has my answer (e.g. after reconnecting): show it as sent
   function lockFromHost(m) { scr.classList.add('locked'); if (Array.isArray(m.mine) || typeof m.mine === 'object') status('התשובה נקלטה ✓', 'ok'); else { $('#pa')?.children[m.mine]?.classList.add('sel'); status('התשובה נקלטה ✓', 'ok'); } }
 
+  let hold = false;
   function ask(m) {
     pending = null; clearInterval(answer.t);
     scr.className = 'ph-ask k-' + m.kind + (m.mode ? ' m-' + m.mode : '');
@@ -167,12 +168,24 @@
     else if (m.kind === 'pick' && P) pickAsk(m, P);
     else if (m.kind === 'tap' && P) tapAsk(m, P);
     else if (m.kind === 'drag' && P) dragAsk(m, P);
+    else if (m.write) writeAsk(m);
     else m.opts.forEach((o, k) => { const b = document.createElement('button'); b.className = 'pa ' + SH[k]; b.innerHTML = '<i class="sh"></i><span></span>'; b.querySelector('span').textContent = o;
       b.onclick = () => { if (scr.classList.contains('locked')) return; b.classList.add('sel'); scr.classList.add('locked'); vib(15); answer(m.q, { o: k }); };
       $('#pa').appendChild(b); });
     if (m.mine != null) lockFromHost(m);
-    const tb = $('#tb'), T = Math.max(0, m.left); tb.style.transition = 'none'; tb.style.width = (100 * T / (m.total || 20000)) + '%';
-    requestAnimationFrame(() => requestAnimationFrame(() => { tb.style.transition = `width ${T}ms linear`; tb.style.width = '0%'; }));
+    setBar(m);
+  }
+  // the time bar; hold = the coach stopped the clock to explain (it freezes, then runs on)
+  function setBar(m) {
+    const tb = $('#tb'); if (!tb) return; const T = Math.max(0, m.left); tb.style.transition = 'none'; tb.style.width = (100 * T / (m.total || 20000)) + '%';
+    if (!m.hold) requestAnimationFrame(() => requestAnimationFrame(() => { tb.style.transition = `width ${T}ms linear`; tb.style.width = '0%'; }));
+  }
+  // v21: write your answer (one sentence) – the projector shows everyone's answers
+  function writeAsk(m) {
+    const w = document.createElement('div'); w.className = 'pwrite';
+    w.innerHTML = '<textarea maxlength="80" rows="3" dir="rtl" placeholder="מה הכי נכון לעשות? כותבים כאן…"></textarea><button class="psend" type="button">שליחה</button>';
+    $('#pa').appendChild(w); const ta = w.querySelector('textarea'), b = w.querySelector('button');
+    b.onclick = () => { const x = ta.value.trim(); if (!x || scr.classList.contains('locked')) return; scr.classList.add('locked'); ta.disabled = true; b.disabled = true; vib(15); answer(m.q, { txt: x }); };
   }
   const svgPt = (svg, e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [+q.x.toFixed(1), +q.y.toFixed(1)]; };
 

@@ -53,10 +53,11 @@
       const left = Math.max(0, st.deadline - Date.now());
       if ((st.q.kind === 'tap' || st.q.kind === 'pick' || (st.q.kind === 'film' && st.q.mode === 'pick'))) { const x = +d.x, y = +d.y; if (!isFinite(x) || !isFinite(y)) return; p.ans[st.qNo] = { p: [x, y], left }; }
       else if (st.q.kind === 'drag') { if (!Array.isArray(d.mates)) return; p.ans[st.qNo] = { mates: d.mates.slice(0, 3).map((m) => ({ n: String(m.n).slice(0, 3), p: [+m.p[0] || 0, +m.p[1] || 0] })), left }; }
+      else if (st.q.write) { const x = String(d.txt || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (!x) return; p.ans[st.qNo] = { txt: x, left }; }
       else p.ans[st.qNo] = { o: +d.o, left };
       ack({});
       updateAnswered();
-      if ([...st.players.values()].every((x) => x.ans[st.qNo] != null)) setTimeout(reveal, 600);
+      if (!st.tpause && [...st.players.values()].every((x) => x.ans[st.qNo] != null)) setTimeout(reveal, 600);
       sync(p.pid);
     }
   }
@@ -69,7 +70,7 @@
       const rank = ranked().findIndex((x) => x === p) + 1;
       if (st.phase === 'lobby') m = { ph: 'lobby' };
       else if (st.phase === 'ask') { const a = p.ans[st.qNo];
-        m = { ph: 'ask', q: st.qNo, n: QN, h: st.q.h, opts: st.q.opts, sc: st.q.sc, kind: st.q.kind, mover: st.q.sc ? SCENES[st.q.sc].mover : null, left: st.deadline - Date.now(), total: st.qtime, mine: a ? (a.p ?? a.mates ?? a.o) : null };
+        m = { ph: 'ask', q: st.qNo, n: QN, h: st.q.h, opts: st.q.opts, sc: st.q.sc, kind: st.q.kind, write: !!st.q.write, mover: st.q.sc ? SCENES[st.q.sc].mover : null, left: st.deadline - (st.tpause || Date.now()), hold: !!st.tpause, total: st.qtime, mine: a ? (a.p ?? a.mates ?? a.o) : null };
         m.mode = st.q.mode;
         if (st.q.kind === 'seen') m.img = `media/pro/edit/${st.q.clip}_q.jpg`;
         if (st.q.kind === 'film') { m.img = MOMENTS[st.q.m].img; m.zoom = zoomOf(MOMENTS[st.q.m]); m.car = [MOMENTS[st.q.m].carrier.x, MOMENTS[st.q.m].carrier.y]; } }
@@ -86,6 +87,7 @@
   setInterval(() => sync(), 2000);
   function rightText(a) {
     const k = st.q.kind;
+    if (st.q.write) return a ? (a.ok ? 'כתבת נכון: ' : 'כתבת: ') + a.txt + (a.ok ? '' : ' · הנכון: ' + explain(st.q).h) : 'הנכון: ' + explain(st.q).h;
     if (k === 'tap') return a ? (a.ok ? 'מהמקום שלך יש משולש' : 'מהמקום שלך: ' + a.why) : 'הירוק על המסך – שם יש משולש';
     if (k === 'drag') return a ? (a.ok ? 'בנית משולש!' : 'אצלך: ' + a.why) : 'תסתכלו על המסך – ככה בונים';
     if (k === 'pick') return a ? (a.ok ? 'מצאת אותו!' : 'זה לא הוא – תסתכל על המסך') : 'תסתכל על המסך';
@@ -299,7 +301,8 @@
   function editPlayer(box, src) {
     box.innerHTML = `<div class="film pro edit" id="film"><video playsinline preload="auto" src="${src}"></video><button class="replay" id="prp" title="שוב">↻</button></div>`;
     const v = box.querySelector('video'); v.muted = !st.clipSound; v.volume = .8;
-    const T = window.TELE ? TELE.attach(box.querySelector('.film'), v, { sound: (on) => { st.clipSound = on; } }) : null;
+    const id = src.split('/').pop().replace(/\.mp4$/, '');
+    const T = window.TELE ? TELE.attach(box.querySelector('.film'), v, { sound: (on) => { st.clipSound = on; }, marks: (window.EDIT_MARKS || {})[id] }) : null;
     st.tele = T;
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
     box.querySelector('#prp').onclick = (e) => { e.stopPropagation(); v.currentTime = 0; T ? T.play() : v.play().catch(() => {}); };
@@ -352,8 +355,8 @@
   function renderQ(s) {
     st.qNo = s.fromMap ? s.uid : L.slice(0, st.i + 1).filter((x) => x.t === 'q' && !x.fromMap).length; st.q = s; st.rights = LESSON.answers(s); st.right = st.rights.length ? st.rights[0] : answer(s);
     view.innerHTML = `<div class="qtop"><div class="qn">${s.fromMap ? 'מהמפה' : `שאלה ${st.qNo}<small>/${QN}</small>`}</div><h2 class="qh">${s.h}</h2>
-        <div class="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="tb"/><circle cx="60" cy="60" r="52" class="tf" id="tf"/></svg><b id="tt">20</b></div></div>
-      <div class="qbody"><div class="board">${s.kind === 'seen' ? `<div class="film seen"><img alt="" src="media/pro/edit/${s.clip}_q.jpg"><div class="fbadge">מה ראיתם בסרטון?</div></div>` : s.kind === 'film' ? `<div class="film" id="film"><div class="fzoom"><video muted playsinline preload="auto"></video><img class="fz" alt=""><svg class="fmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div><div class="fbadge"></div><div class="fcap"></div></div>` : '<div class="pwrap" id="pw"></div>'}</div>
+        <div class="timer" title="עצירת הזמן (T) – כדי להסביר"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="tb"/><circle cx="60" cy="60" r="52" class="tf" id="tf"/></svg><b id="tt">20</b></div></div>
+      <div class="qbody"><div class="board">${s.kind === 'decide' ? `<div class="film pro edit decide" id="film"><video playsinline preload="auto" src="media/pro/edit/${s.clip}.mp4"></video><div class="fbadge">${s.kick || ''}</div><div class="fcap"></div><button class="replay" id="prp" title="מה קרה באמת – שוב" hidden>↻</button></div>` : s.kind === 'seen' ? `<div class="film seen"><img alt="" src="media/pro/edit/${s.clip}_q.jpg"><div class="fbadge">מה ראיתם בסרטון?</div></div>` : s.kind === 'film' ? `<div class="film" id="film"><div class="fzoom"><video muted playsinline preload="auto"></video><img class="fz" alt=""><svg class="fmk" viewBox="0 0 1600 900" preserveAspectRatio="none"></svg></div><div class="fbadge"></div><div class="fcap"></div></div>` : '<div class="pwrap" id="pw"></div>'}</div>
         ${s.kind === 'drag' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="22" cy="60" r="6"/><circle cx="38" cy="44" r="6"/><path d="M22 60 L36 46" class="drg"/></svg>
           <b>גוררים בטלפון</b><p>מזיזים את ${SCENES[s.sc].drag.join(' ו-')} עד שיש משולש</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'pick' || (s.kind === 'film' && s.mode === 'pick') ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
           <b>נוגעים בטלפון</b><p>${s.kind === 'pick' ? 'על השחקן הנכון' : 'על השחקן בתמונה מהמשחק'}</p><div class="tapres" id="tapres"></div></div>` : s.kind === 'tap' ? `<div class="tapside" id="opts"><svg viewBox="0 0 60 100" class="phn"><rect x="6" y="4" width="48" height="92" rx="9"/><circle cx="30" cy="54" r="7"/><circle cx="30" cy="54" r="13" class="ring"/></svg>
@@ -363,6 +366,7 @@
     motionQ();
     if (s.kind === 'film') return playFilm(s);
     if (s.kind === 'seen') return startAsk();   // v17: a question about the clip they just watched
+    if (s.kind === 'decide') { if (s.write) $('#opts').innerHTML = '<div class="wside"><b>כותבים בטלפון</b><p>מה הכי נכון לעשות עכשיו? משפט אחד</p></div>'; return playDecide(s); }
     st.pitch = new Pitch($('#pw')); st.pitch.show(SCENES[s.sc], 'plain', { pad: s.kind === 'tap' || s.kind === 'drag' ? 11 : s.kind === 'pick' ? 8 : 5 });
     if (s.kind === 'tap' || s.kind === 'drag') st.pitch.caption([SCENES[s.sc].car[0], SCENES[s.sc].car[1] - 2.6], 'הכדור כאן', 'hint');
     startAsk();
@@ -382,6 +386,10 @@
   }
   function playFilm(s) {
     const M = MOMENTS[s.m], f = $('#film'), v = f.querySelector('video'), me = st.i, Z = zoomOf(M);
+    // v20 (coach): the same tools on our own games – pause, draw, spotlight, zoom. Playing by hand shows the video again.
+    if (window.TELE && !f.classList.contains('tele')) st.tele = TELE.attach(f, v, { zoomEl: f.querySelector('.fzoom'), onPlay: () => {
+      const had = [...f.classList].filter((c) => c === 'frozen' || c === 'marked'); f.classList.remove('frozen', 'marked');
+      v.addEventListener('ended', () => f.classList.add(...had), { once: true }); } });
     f.style.setProperty('--z', Z.z); f.style.setProperty('--ox', Z.ox * 100 + '%'); f.style.setProperty('--oy', Z.oy * 100 + '%');
     f.querySelector('.fz').src = M.img;
     if (s.mode === 'predict' && L[st.i - 1] && L[st.i - 1].m === s.m) {
@@ -394,12 +402,63 @@
     v.src = M.before; v.onended = freeze; v.onerror = freeze;
     v.play().catch(freeze);
   }
+  // v21 (coach): stop the question clock to explain, and let it run again – phones freeze their bar too
+  function holdTime() {
+    if (st.phase !== 'ask') return;
+    if (!st.tpause) st.tpause = Date.now();
+    else { st.deadline += Date.now() - st.tpause; st.tpause = 0;
+      if (st.players.size && [...st.players.values()].every((x) => x.ans[st.qNo] != null)) setTimeout(reveal, 600); }
+    $('.timer')?.classList.toggle('held', !!st.tpause); sync();
+  }
+  // v21 (coach): stop BEFORE the moment – "what is right here?" – and only then watch what really happened
+  function playDecide(s) {
+    const f = $('#film'), v = f.querySelector('video'), me = st.i; let asked = false;
+    v.muted = !st.clipSound; v.volume = .8;
+    if (window.TELE) st.tele = TELE.attach(f, v, { sound: (on) => { st.clipSound = on; }, marks: (window.EDIT_MARKS || {})[s.clip] });
+    st.phase = 'film'; sync(); $('#opts').classList.add('wait'); $('.timer').classList.add('idle');
+    const ask = () => { if (asked || st.i !== me) return; asked = true; v.pause(); try { v.currentTime = s.stop; } catch (e) {}
+      f.classList.add('stopq'); f.querySelector('.fcap').textContent = 'עוצרים! מה הכי נכון עכשיו?'; SND.lock();
+      setTimeout(() => { if (st.i !== me) return; $('#opts').classList.remove('wait'); $('.timer').classList.remove('idle'); startAsk(); }, 500); };
+    const watch = () => { if (asked || st.i !== me) return; if (v.currentTime >= s.stop) return ask(); requestAnimationFrame(watch); };
+    const go = () => { try { v.currentTime = s.from || 0; } catch (e) {} v.play().catch(() => { v.muted = true; v.play().catch(ask); }); requestAnimationFrame(watch); };
+    if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
+    v.onerror = ask;
+  }
+  async function revealDecide(s) {
+    const f = $('#film'), v = f.querySelector('video'), me = st.i, ex = explain(s);
+    $('#ex b').textContent = ex.h; $('#ex span').textContent = ex.s; $('#ex').classList.add('on', 'g');
+    if (s.write) wall(s);
+    sync(); await wait(s.write ? 6500 : 3800); if (st.i !== me || st.phase !== 'rev') return;
+    f.classList.remove('stopq'); f.querySelector('.fcap').textContent = 'מה קרה באמת';
+    const rp = f.querySelector('#prp'); rp.hidden = false; rp.onclick = (e) => { e.stopPropagation(); v.currentTime = s.from || 0; v.play().catch(() => {}); };
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  }
+  // v21 (coach): written answers. A simple "smart" check marks each one; the coach taps a card to change it (points follow).
+  const HEB_END = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+  const norm = (x) => String(x).replace(/[\u0591-\u05C7]/g, '').replace(/[ךםןףץ]/g, (c) => HEB_END[c]).replace(/[^\u05D0-\u05EA0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function gradeText(s, txt) {
+    const w = norm(txt).split(' '), NEG = ['לא', 'בלי', 'אל', 'ולא', 'במקומ', 'אסור'];
+    const hit = (stems, neg) => stems.some((k) => { const kk = norm(k); if (kk.includes(' ')) return (' ' + w.join(' ') + ' ').includes(' ' + kk) || w.join(' ').includes(kk);
+      return w.some((x, i) => x.includes(kk) && !(neg && i && NEG.includes(w[i - 1]))); });
+    return hit(s.write.ok, false) && !hit(s.write.bad, true);
+  }
+  function wall(s) {
+    const box = $('#opts'); const ps = [...st.players.values()].filter((p) => p.ans[st.qNo] && p.ans[st.qNo].txt != null);
+    const head = () => { const n = ps.filter((p) => p.ans[st.qNo].ok).length; return ps.length ? `<b>${n}</b> מתוך ${ps.length} הבינו` : 'אף אחד לא כתב'; };
+    box.innerHTML = `<div class="wwall"><div class="whead">${head()}</div><div class="wlist">${ps.map((p, k) => `<button class="wcard ${p.ans[st.qNo].ok ? 'ok' : 'no'}" data-k="${k}"><i>${avatar(p)}</i><span><small></small><q></q></span><em>${p.ans[st.qNo].ok ? '✓' : '✕'}</em></button>`).join('')}</div><p class="whelp">המערכת בודקת לבד – לחיצה על כרטיס משנה נכון/לא נכון</p></div>`;
+    box.querySelectorAll('.wcard').forEach((b) => { const p = ps[+b.dataset.k], a = p.ans[st.qNo];
+      b.querySelector('small').textContent = p.name || ''; b.querySelector('q').textContent = a.txt;
+      b.onclick = () => { a.ok = !a.ok;
+        if (a.ok) { a.pts = Math.round(500 + 500 * a.left / st.qtime); p.score += a.pts; } else { p.score -= a.pts || 0; a.pts = 0; }
+        b.className = 'wcard ' + (a.ok ? 'ok' : 'no'); b.querySelector('em').textContent = a.ok ? '✓' : '✕'; box.querySelector('.whead').innerHTML = head(); sync(p.pid); }; });
+  }
   function startAsk() {
-    st.qtime = st.q.kind === 'drag' ? 35000 : st.q.kind === 'tap' || st.q.kind === 'pick' || st.q.mode === 'pick' ? 30000 : QTIME;
-    st.deadline = Date.now() + st.qtime; st.phase = 'ask'; st.lastTick = null; updateAnswered(); sync();
+    st.qtime = st.q.write ? 45000 : st.q.kind === 'drag' ? 35000 : st.q.kind === 'tap' || st.q.kind === 'pick' || st.q.mode === 'pick' ? 30000 : QTIME;
+    st.deadline = Date.now() + st.qtime; st.phase = 'ask'; st.lastTick = null; st.tpause = 0; $('.timer')?.classList.remove('held'); $('.timer') && ($('.timer').onclick = holdTime); updateAnswered(); sync();
     const tf = $('#tf'), C = 2 * Math.PI * 52; tf.style.strokeDasharray = C;
     st.timer = setInterval(() => {
       if (!$('#tt')) return clearInterval(st.timer);
+      if (st.tpause) return;   // v21: the coach stopped the clock to explain
       const left = Math.max(0, st.deadline - Date.now()); $('#tt').textContent = Math.ceil(left / 1000); tf.style.strokeDashoffset = C * (1 - left / st.qtime);
       if (left < 5500 && left > 0 && Math.ceil(left / 1000) !== st.lastTick) { st.lastTick = Math.ceil(left / 1000); SND.tick(); $('.timer').classList.add('hot'); }
       if (!left) reveal();
@@ -426,12 +485,14 @@
         if (!a.ok) { const j = TRI.judge({ car: sc.car, opp: sc.opp, mates: [...sc.mates, { n: sc.mover, p: a.p }] }); a.why = TRI.WHY[j.why] || 'אין משולש'; } }
       else if (s.kind === 'drag') { const moved = { car: sc.car, opp: sc.opp, mates: sc.mates.map((m) => { const x = a.mates.find((y) => String(y.n) === String(m.n)); return x ? { n: m.n, p: x.p } : m; }) };
         const j = TRI.judge(moved); a.ok = j.tri; a.scene = moved; if (!a.ok) a.why = TRI.WHY[j.why] || 'אין משולש'; }
+      else if (s.write) a.ok = gradeText(s, a.txt);
       else { cnt[a.o] = (cnt[a.o] || 0) + 1; a.ok = st.rights.length ? st.rights.includes(a.o) : a.o === st.right; }
       if (a.ok) { p.streak++; a.pts = Math.round(500 + 500 * a.left / st.qtime) + Math.min(p.streak - 1, 3) * 100; p.score += a.pts; } else { p.streak = 0; a.pts = 0; }
     });
     if (s.kind === 'tap') return revealTap(s, sc);
     if (s.kind === 'drag') return revealDrag(s, sc);
     if (s.kind === 'pick') { $('.timer').classList.add('done'); return revealPick(s, sc); }
+    if (s.kind === 'decide' && s.write) { $('.timer').classList.add('done'); return revealDecide(s); }
     const tot = Math.max(1, cnt.reduce((a, b) => a + b, 0));
     view.querySelectorAll('.opt').forEach((o, k) => { o.classList.add((st.rights.length ? st.rights.includes(k) : k === st.right) ? 'right' : 'wrong'); o.querySelector('.cnt').textContent = cnt[k]; o.querySelector('em').style.width = (100 * cnt[k] / tot) + '%'; });
     { const got = [...st.players.values()].filter((p) => p.ans[st.qNo] && p.ans[st.qNo].ok);   // only the ones who got it right, never who was wrong
@@ -439,6 +500,7 @@
       if (got.length) view.querySelectorAll('.opt.right').forEach((o) => o.insertAdjacentHTML('beforeend', `<span class="ofaces">${got.slice(0, 9).map((p, k) => `<i style="--k:${k}">${avatar(p)}</i>`).join('')}${got.length > 9 ? `<i class="more">+${got.length - 9}</i>` : ''}</span>`)); }
     $('.timer').classList.add('done');
     if (s.kind === 'film') return revealFilm(s);
+    if (s.kind === 'decide') return revealDecide(s);
     if (s.kind === 'seen') { const ex = explain(s); $('#ex b').textContent = ex.h; $('#ex span').textContent = ex.s; $('#ex').classList.add('on', 'g'); return sync(); }
     st.pitch.show(SCENES[s.sc], 'answer', { pad: 5 });
     if (s.kind === 'where') { const k = Object.keys(SCENES[s.sc].spots)[st.right], sc = SCENES[s.sc];
@@ -567,6 +629,13 @@
       h += `<g class="tfix"><path d="M${f(a[0])},${f(a[1])} Q${f(mx)},${f(my)} ${f(b[0])},${f(b[1])}" marker-end="url(#tarrowW)"/>${ring(b, 'ghost', 54, 1800, 'לכאן!')}</g>`; }
     return defs + h + labels();
   }
+  // v21 (coach): see "what really happened" again – one tap
+  function againBtn(f, v, M) {
+    if (f.querySelector('.again')) return;
+    f.insertAdjacentHTML('beforeend', '<button class="again" type="button">↻ מה קרה באמת – שוב</button>');
+    f.querySelector('.again').onclick = (e) => { e.stopPropagation(); f.classList.remove('frozen', 'marked'); f.classList.add('after');
+      if (!v.src.endsWith(M.after)) v.src = M.after; v.currentTime = 0; v.play().catch(() => {}); };
+  }
   async function revealFilm(q) {
     const M = MOMENTS[q.m], f = $('#film'), svg = f.querySelector('.fmk'), me = st.i;
     if (q.mode === 'pick') return revealFilmPick(q, M, f, svg);
@@ -581,7 +650,7 @@
     // what really happened
     const v = f.querySelector('video'); f.classList.remove('marked', 'frozen'); f.classList.add('after');
     f.querySelector('.fcap').textContent = 'מה קרה באמת';
-    v.src = M.after; v.onended = () => { if (st.i !== me) return; f.classList.add('frozen', 'marked'); $('#ex b').textContent = M.outcome === 'keep' ? 'שמרנו על הכדור' : 'איבדנו את הכדור'; $('#ex span').textContent = M.next; };
+    v.src = M.after; v.onended = () => { if (st.i !== me) return; f.classList.add('frozen', 'marked'); $('#ex b').textContent = M.outcome === 'keep' ? 'שמרנו על הכדור' : 'איבדנו את הכדור'; $('#ex span').textContent = M.next; againBtn(f, v, M); };
     v.play().catch(() => {});
   }
   // taps on our real frame: right = close to a teammate of the asked kind
@@ -927,7 +996,8 @@
     if (['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
     else if (['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
     else if (e.key === 's' || e.key === 'S' || e.key === 'ד') { st.clipSound = !st.clipSound; const v = $('.clipb video'); if (v) v.muted = !st.clipSound; }
-    else if ((e.key === 'p' || e.key === 'P' || e.key === 'פ') && $('.clipb .tele') && st.tele) st.tele.toggle();
+    else if ((e.key === 'p' || e.key === 'P' || e.key === 'פ') && $('#film.tele') && st.tele) st.tele.toggle();
+    else if ((e.key === 't' || e.key === 'T' || e.key === 'א') && st.phase === 'ask') holdTime();
     else if (e.key === 'f' || e.key === 'כ') (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   });
   $('#nav-next').onclick = next; $('#nav-prev').onclick = prev;

@@ -1291,3 +1291,67 @@ body[data-slide=lobby] .lclock{display:none}
 .tbar .tcol.on{border-color:#fff;transform:scale(1.12)}
 .lplay.tele .tbar{left:120px;right:120px;bottom:28px}
 @media (prefers-reduced-motion: reduce){.tbar{transition:none}}
+/* v20 · focus tools: name chips (spotlight on a player), zoom, and the "what would you do?" card */
+.lplay{overflow:hidden}
+.tele .tchips{position:absolute;top:14px;inset-inline-start:50%;translate:50% 0;z-index:6;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:rgba(8,10,16,.8);color:#fff;
+  opacity:0;pointer-events:none;transition:opacity .2s ease}
+.tele .tchips.on{opacity:1;pointer-events:auto}
+.tele .tchips small{font:700 16px Heebo,Arial;opacity:.75;margin-inline-end:2px}
+.tele .tchips button{border:0;border-radius:999px;padding:6px 14px;background:rgba(255,255,255,.14);color:#fff;font:800 18px Heebo,Arial;cursor:pointer;transition:background .15s ease,transform .12s ease}
+.tele .tchips button:hover{background:rgba(255,255,255,.26)}
+.tele .tchips button:active{transform:scale(.95)}
+.tele .tchips button.on{background:#ffcf33;color:#121722}
+.tbar .tq{font:900 24px Heebo,Arial}
+.tele .task{position:absolute;inset:0;z-index:7;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:rgba(6,8,14,.55);color:#fff;
+  opacity:0;pointer-events:none;transition:opacity .2s ease}
+.tele .task.on{opacity:1;pointer-events:auto;cursor:pointer}
+.tele .task b{font:900 clamp(34px,5cqw,72px)/1.1 Heebo,Arial;text-shadow:0 4px 24px rgba(0,0,0,.6);transform:translateY(10px) scale(.96);transition:transform .35s cubic-bezier(.23,1,.32,1)}
+.tele .task.on b{transform:none}
+.tele .task span{font:600 clamp(18px,2.2cqw,30px) Heebo,Arial;opacity:.9}
+.tele .task i{width:min(320px,40%);height:8px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;position:relative}
+.tele .task i::after{content:'';position:absolute;inset:0;background:#ffcf33;transform-origin:right;transform:scaleX(0)}
+.tele .task.go i::after{animation:tq 5s linear forwards}
+@keyframes tq{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.tele video{transition:translate .3s cubic-bezier(.77,0,.175,1),scale .3s cubic-bezier(.77,0,.175,1)}
+.tele .fzoom{transition:transform .9s cubic-bezier(.77,0,.175,1),translate .3s cubic-bezier(.77,0,.175,1),scale .3s cubic-bezier(.77,0,.175,1)}   /* keeps the moment's own slow zoom */
+.tbar .tunzoom{font:900 16px Heebo,Arial;background:#ffcf33;color:#121722}
+.tbar .tunzoom[hidden]{display:none}
+@media (prefers-reduced-motion: reduce){.tele .task,.tele .task b,.tele video,.tele .fzoom{transition:none}}
+/* v21 · the coach can stop the question clock */
+.timer{cursor:pointer}
+.timer.held .tf{stroke:#5ad1ff}
+.timer.held b{animation:none;color:#5ad1ff}
+.timer.held::after{content:'עצור';position:absolute;bottom:-26px;inset-inline:0;text-align:center;font:800 18px Heebo,Arial;color:#5ad1ff}
+/* v21 · decide-then-watch questions and written answers */
+.film.decide .fcap:empty{display:none}
+.film.decide.stopq video{filter:saturate(.85)}
+.film.decide.stopq .fcap{background:#ffcf33;color:#121722}
+.wside{display:grid;place-content:center;gap:10px;text-align:center;height:100%;padding:24px}
+.wside b{font:900 40px Heebo,Arial}
+.wside p{font:600 24px Heebo,Arial;opacity:.75;margin:0}
+.wwall{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0}
+.whead{font:700 26px Heebo,Arial}.whead b{font-size:40px;color:#3ddc84}
+.wlist{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto;min-height:0;align-content:start}
+.wcard{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.06);color:inherit;text-align:start;cursor:pointer;transition:transform .12s ease,background .15s ease}
+.wcard:active{transform:scale(.97)}
+.wcard.ok{border-color:#3ddc84;background:rgba(61,220,132,.12)}
+.wcard.no{border-color:rgba(255,80,90,.55)}
+.wcard i{width:40px;height:40px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.wcard i img{width:100%;height:100%;object-fit:cover}
+.wcard span{display:flex;flex-direction:column;min-width:0;flex:1}
+.wcard small{font:700 15px Heebo,Arial;opacity:.65}
+.wcard q{font:600 19px/1.25 Heebo,Arial;quotes:none;overflow-wrap:anywhere}
+.wcard em{font:900 22px Heebo,Arial;font-style:normal}
+.wcard.ok em{color:#3ddc84}.wcard.no em{color:#ff5a64}
+.whelp{font:500 15px Heebo,Arial;opacity:.55;margin:0}
+.pwrite{display:flex;flex-direction:column;gap:10px;grid-column:1/-1;width:100%}
+.pwrite textarea{width:100%;box-sizing:border-box;border-radius:16px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:600 22px/1.3 Heebo,Arial;padding:12px;resize:none}
+.pwrite textarea:focus{outline:none;border-color:#ffcf33}
+.psend{border:0;border-radius:16px;padding:16px;background:#ffcf33;color:#121722;font:900 24px Heebo,Arial}
+.psend:active{transform:scale(.97)}
+.psend:disabled,.pwrite textarea:disabled{opacity:.5}
+body.phone .pwrite textarea{background:#fff;color:#14171f;border-color:#d5d9e0}
+body.phone .pwrite textarea:focus{border-color:var(--club,#e3202c)}
+body.phone .psend{background:var(--club,#e3202c);color:#fff}
+.film .again{position:absolute;top:14px;inset-inline-end:14px;z-index:6;border:0;border-radius:999px;padding:10px 18px;background:#ffcf33;color:#121722;font:800 20px Heebo,Arial;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.35);transition:transform .12s ease}
+.film .again:active{transform:scale(.96)}
